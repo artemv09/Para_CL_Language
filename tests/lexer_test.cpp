@@ -20,11 +20,11 @@ TEST(LexerTest, EmptySourceProducesEndFile)
     auto token = lexer.next_token();
 
     ASSERT_NE(token, nullptr);
-    EXPECT_EQ(token -> token_type, Token_Type::EndFile);
-    EXPECT_EQ(token -> token_name, "");
-    EXPECT_EQ((token -> location).line, 1);
-    EXPECT_EQ((token -> location).column, 1);
-    EXPECT_EQ((token -> location).offset, 0);
+    EXPECT_EQ(token->token_type, Token_Type::EndFile);
+    EXPECT_EQ(token->token_name, "");
+    EXPECT_EQ((token->location).line, 1);
+    EXPECT_EQ((token->location).column, 1);
+    EXPECT_EQ((token->location).offset, 0);
 }
 
 TEST(LexerTest, RecognizesKeywords)
@@ -46,8 +46,7 @@ TEST(LexerTest, RecognizesKeywords)
         Token_Type::Print,
         Token_Type::Else,
         Token_Type::If,
-        Token_Type::EndFile
-    };
+        Token_Type::EndFile};
 
     const std::string expected_names[] = {"if", "else", "while", "print", "else", "if", ""};
 
@@ -56,8 +55,8 @@ TEST(LexerTest, RecognizesKeywords)
         const auto token = lexer.next_token();
 
         ASSERT_NE(token, nullptr);
-        EXPECT_EQ(token -> token_type, expected_types[i]);
-        EXPECT_EQ(token -> token_name, expected_names[i]);
+        EXPECT_EQ(token->token_type, expected_types[i]);
+        EXPECT_EQ(token->token_name, expected_names[i]);
     }
 }
 
@@ -80,14 +79,14 @@ TEST(LexerTest, DistinguishesKeywordsFromIdentifiers)
         const auto token = lexer.next_token();
 
         ASSERT_NE(token, nullptr);
-        EXPECT_EQ(token -> token_type, Token_Type::Identifier);
-        EXPECT_EQ(token -> token_name, expected_names[i]);
+        EXPECT_EQ(token->token_type, Token_Type::Identifier);
+        EXPECT_EQ(token->token_name, expected_names[i]);
     }
 
     const auto end = lexer.next_token();
 
     ASSERT_NE(end, nullptr);
-    EXPECT_EQ(end -> token_type, Token_Type::EndFile);
+    EXPECT_EQ(end->token_type, Token_Type::EndFile);
 }
 
 TEST(LexerTest, ReadsIdentifiers)
@@ -108,14 +107,14 @@ TEST(LexerTest, ReadsIdentifiers)
         const auto token = lexer.next_token();
 
         ASSERT_NE(token, nullptr);
-        EXPECT_EQ(token -> token_type, Token_Type::Identifier);
-        EXPECT_EQ(token -> token_name, expected_names[i]);
+        EXPECT_EQ(token->token_type, Token_Type::Identifier);
+        EXPECT_EQ(token->token_name, expected_names[i]);
     }
 
     const auto end = lexer.next_token();
 
     ASSERT_NE(end, nullptr);
-    EXPECT_EQ(end -> token_type, Token_Type::EndFile);
+    EXPECT_EQ(end->token_type, Token_Type::EndFile);
 }
 
 TEST(LexerTest, ReadsCompleteInteger)
@@ -136,14 +135,14 @@ TEST(LexerTest, ReadsCompleteInteger)
         const auto token = lexer.next_token();
 
         ASSERT_NE(token, nullptr);
-        EXPECT_EQ(token -> token_type, Token_Type::Integer);
-        EXPECT_EQ(token -> token_name, expected_names[i]);
+        EXPECT_EQ(token->token_type, Token_Type::Integer);
+        EXPECT_EQ(token->token_name, expected_names[i]);
     }
 
     const auto end = lexer.next_token();
 
     ASSERT_NE(end, nullptr);
-    EXPECT_EQ(end -> token_type, Token_Type::EndFile);
+    EXPECT_EQ(end->token_type, Token_Type::EndFile);
 }
 
 TEST(LexerTest, TokenizesWithoutWhitespace)
@@ -165,8 +164,7 @@ TEST(LexerTest, TokenizesWithoutWhitespace)
         Token_Type::Plus,
         Token_Type::Integer,
         Token_Type::Semicolon,
-        Token_Type::EndFile
-    };
+        Token_Type::EndFile};
     const std::string expected_names[] = {"x", "=", "12", "+", "3", ";", ""};
 
     for (std::size_t i = 0; i < std::size(expected_types); ++i)
@@ -174,8 +172,8 @@ TEST(LexerTest, TokenizesWithoutWhitespace)
         const auto token = lexer.next_token();
 
         ASSERT_NE(token, nullptr);
-        EXPECT_EQ(token -> token_type, expected_types[i]);
-        EXPECT_EQ(token -> token_name, expected_names[i]);
+        EXPECT_EQ(token->token_type, expected_types[i]);
+        EXPECT_EQ(token->token_name, expected_names[i]);
     }
 }
 
@@ -202,11 +200,9 @@ TEST(LexerTest, RecognizesOperatorsAndDelimiters)
         Token_Type::LeftBrace,
         Token_Type::RightBrace,
         Token_Type::Semicolon,
-        Token_Type::Question
-    };
+        Token_Type::Question};
     const std::string expected_names[] = {
-        "+", "-", "*", "/", "%", "=", "==", "!=", "!", "&&", "||", "<", "<=", ">", ">=", "(", ")", "{", "}", ";", "?"
-    };
+        "+", "-", "*", "/", "%", "=", "==", "!=", "!", "&&", "||", "<", "<=", ">", ">=", "(", ")", "{", "}", ";", "?"};
 
     {
         std::ofstream file("test_lexer_7.pcl");
@@ -223,14 +219,14 @@ TEST(LexerTest, RecognizesOperatorsAndDelimiters)
         const auto token = lexer.next_token();
 
         ASSERT_NE(token, nullptr);
-        EXPECT_EQ(token -> token_type, expected_types[i]);
-        EXPECT_EQ(token -> token_name, expected_names[i]);
+        EXPECT_EQ(token->token_type, expected_types[i]);
+        EXPECT_EQ(token->token_name, expected_names[i]);
     }
 
     const auto end = lexer.next_token();
 
     ASSERT_NE(end, nullptr);
-    EXPECT_EQ(end -> token_type, Token_Type::EndFile);
+    EXPECT_EQ(end->token_type, Token_Type::EndFile);
 
     for (std::size_t i = 0; i < std::size(expected_types); ++i)
     {
@@ -248,13 +244,13 @@ TEST(LexerTest, RecognizesOperatorsAndDelimiters)
         const auto token = single_lexer.next_token();
 
         ASSERT_NE(token, nullptr);
-        EXPECT_EQ(token -> token_type, expected_types[i]);
-        EXPECT_EQ(token -> token_name, expected_names[i]);
+        EXPECT_EQ(token->token_type, expected_types[i]);
+        EXPECT_EQ(token->token_name, expected_names[i]);
 
         const auto single_end = single_lexer.next_token();
 
         ASSERT_NE(single_end, nullptr);
-        EXPECT_EQ(single_end -> token_type, Token_Type::EndFile);
+        EXPECT_EQ(single_end->token_type, Token_Type::EndFile);
     }
 }
 
@@ -281,8 +277,7 @@ TEST(LexerTest, ReadsLongestAvailableOperator)
         Token_Type::Identifier,
         Token_Type::GreaterEqual,
         Token_Type::Identifier,
-        Token_Type::EndFile
-    };
+        Token_Type::EndFile};
     const std::string expected_names[] = {"a", "==", "=", "b", "!=", "=", "c", "<=", "d", ">=", "e", ""};
 
     for (std::size_t i = 0; i < std::size(expected_types); ++i)
@@ -290,8 +285,8 @@ TEST(LexerTest, ReadsLongestAvailableOperator)
         const auto token = lexer.next_token();
 
         ASSERT_NE(token, nullptr);
-        EXPECT_EQ(token -> token_type, expected_types[i]);
-        EXPECT_EQ(token -> token_name, expected_names[i]);
+        EXPECT_EQ(token->token_type, expected_types[i]);
+        EXPECT_EQ(token->token_name, expected_names[i]);
     }
 }
 
@@ -312,15 +307,15 @@ TEST(LexerTest, KeepsMinusSeparateFromInteger)
     const auto end = lexer.next_token();
 
     ASSERT_NE(minus, nullptr);
-    EXPECT_EQ(minus -> token_type, Token_Type::Minus);
-    EXPECT_EQ(minus -> token_name, "-");
+    EXPECT_EQ(minus->token_type, Token_Type::Minus);
+    EXPECT_EQ(minus->token_name, "-");
 
     ASSERT_NE(integer, nullptr);
-    EXPECT_EQ(integer -> token_type, Token_Type::Integer);
-    EXPECT_EQ(integer -> token_name, "52");
+    EXPECT_EQ(integer->token_type, Token_Type::Integer);
+    EXPECT_EQ(integer->token_name, "52");
 
     ASSERT_NE(end, nullptr);
-    EXPECT_EQ(end -> token_type, Token_Type::EndFile);
+    EXPECT_EQ(end->token_type, Token_Type::EndFile);
 }
 
 TEST(LexerTest, TracksTokenLocations)
@@ -333,7 +328,7 @@ TEST(LexerTest, TracksTokenLocations)
 
     Lexer lexer("test_lexer_11.pcl");
 
-    const std::size_t lines[]   = {1, 2, 2, 2, 3, 3, 3, 3, 3};
+    const std::size_t lines[] = {1, 2, 2, 2, 3, 3, 3, 3, 3};
     const std::size_t columns[] = {1, 3, 9, 10, 2, 6, 8, 9, 10};
     const std::size_t offsets[] = {0, 4, 10, 11, 19, 23, 25, 26, 27};
 
@@ -342,9 +337,9 @@ TEST(LexerTest, TracksTokenLocations)
         const auto token = lexer.next_token();
 
         ASSERT_NE(token, nullptr);
-        EXPECT_EQ((token -> location).line, lines[i]);
-        EXPECT_EQ((token -> location).column, columns[i]);
-        EXPECT_EQ((token -> location).offset, offsets[i]);
+        EXPECT_EQ((token->location).line, lines[i]);
+        EXPECT_EQ((token->location).column, columns[i]);
+        EXPECT_EQ((token->location).offset, offsets[i]);
     }
 }
 
@@ -361,19 +356,19 @@ TEST(LexerTest, RepeatedEndFileIsStable)
     const auto token = lexer.next_token();
 
     ASSERT_NE(token, nullptr);
-    EXPECT_EQ(token -> token_type, Token_Type::Identifier);
-    EXPECT_EQ(token -> token_name, "x");
+    EXPECT_EQ(token->token_type, Token_Type::Identifier);
+    EXPECT_EQ(token->token_name, "x");
 
     for (std::size_t i = 0; i < 3; ++i)
     {
         const auto end = lexer.next_token();
 
         ASSERT_NE(end, nullptr);
-        EXPECT_EQ(end -> token_type, Token_Type::EndFile);
-        EXPECT_EQ(end -> token_name, "");
-        EXPECT_EQ((end -> location).line, 1);
-        EXPECT_EQ((end -> location).column, 2);
-        EXPECT_EQ((end -> location).offset, 1);
+        EXPECT_EQ(end->token_type, Token_Type::EndFile);
+        EXPECT_EQ(end->token_name, "");
+        EXPECT_EQ((end->location).line, 1);
+        EXPECT_EQ((end->location).column, 2);
+        EXPECT_EQ((end->location).offset, 1);
     }
 }
 
@@ -393,19 +388,19 @@ TEST(LexerTest, PreviousTokenRemainsUnchanged)
     const auto end = lexer.next_token();
 
     ASSERT_NE(first, nullptr);
-    EXPECT_EQ(first -> token_type, Token_Type::Identifier);
-    EXPECT_EQ(first -> token_name, "first");
-    EXPECT_EQ((first -> location).line, 1);
-    EXPECT_EQ((first -> location).column, 1);
-    EXPECT_EQ((first -> location).offset, 0);
+    EXPECT_EQ(first->token_type, Token_Type::Identifier);
+    EXPECT_EQ(first->token_name, "first");
+    EXPECT_EQ((first->location).line, 1);
+    EXPECT_EQ((first->location).column, 1);
+    EXPECT_EQ((first->location).offset, 0);
 
     ASSERT_NE(second, nullptr);
-    EXPECT_EQ(second -> token_type, Token_Type::Identifier);
-    EXPECT_EQ(second -> token_name, "second");
-    EXPECT_EQ((second -> location).column, 7);
+    EXPECT_EQ(second->token_type, Token_Type::Identifier);
+    EXPECT_EQ(second->token_name, "second");
+    EXPECT_EQ((second->location).column, 7);
 
     ASSERT_NE(end, nullptr);
-    EXPECT_EQ(end -> token_type, Token_Type::EndFile);
+    EXPECT_EQ(end->token_type, Token_Type::EndFile);
 }
 
 TEST(LexerTest, RejectsUnknownCharacter)
@@ -465,17 +460,16 @@ TEST(LexerTest, RecognizesAdjacentLogicalOperatorsAndTheirLocations)
 
     Lexer lexer("test_lexer_16.pcl");
     const Token_Value expected_tokens[] = {
-        {Token_Type::LogicNo,    "!",  {1, 1, 0}},
-        {Token_Type::Identifier, "x",  {1, 2, 1}},
-        {Token_Type::Identifier, "a",  {2, 1, 3}},
-        {Token_Type::NotEqual,   "!=", {2, 2, 4}},
-        {Token_Type::Identifier, "b",  {2, 4, 6}},
-        {Token_Type::LogicAnd,   "&&", {2, 5, 7}},
-        {Token_Type::Identifier, "c",  {2, 7, 9}},
-        {Token_Type::LogicOr,    "||", {2, 8, 10}},
-        {Token_Type::Identifier, "d",  {2, 10, 12}},
-        {Token_Type::EndFile,    "",   {2, 11, 13}}
-    };
+        {Token_Type::LogicNo, "!", {1, 1, 0}},
+        {Token_Type::Identifier, "x", {1, 2, 1}},
+        {Token_Type::Identifier, "a", {2, 1, 3}},
+        {Token_Type::NotEqual, "!=", {2, 2, 4}},
+        {Token_Type::Identifier, "b", {2, 4, 6}},
+        {Token_Type::LogicAnd, "&&", {2, 5, 7}},
+        {Token_Type::Identifier, "c", {2, 7, 9}},
+        {Token_Type::LogicOr, "||", {2, 8, 10}},
+        {Token_Type::Identifier, "d", {2, 10, 12}},
+        {Token_Type::EndFile, "", {2, 11, 13}}};
 
     for (const auto& expected : expected_tokens)
     {
@@ -483,11 +477,11 @@ TEST(LexerTest, RecognizesAdjacentLogicalOperatorsAndTheirLocations)
         const auto token = lexer.next_token();
 
         ASSERT_NE(token, nullptr);
-        EXPECT_EQ(token -> token_type, expected.token_type);
-        EXPECT_EQ(token -> token_name, expected.token_name);
-        EXPECT_EQ(token -> location.line, expected.location.line);
-        EXPECT_EQ(token -> location.column, expected.location.column);
-        EXPECT_EQ(token -> location.offset, expected.location.offset);
+        EXPECT_EQ(token->token_type, expected.token_type);
+        EXPECT_EQ(token->token_name, expected.token_name);
+        EXPECT_EQ(token->location.line, expected.location.line);
+        EXPECT_EQ(token->location.column, expected.location.column);
+        EXPECT_EQ(token->location.offset, expected.location.offset);
     }
 }
 
@@ -507,15 +501,14 @@ TEST(LexerTest, ReportsLexicalErrorLocation)
         Token_Type::Assign,
         Token_Type::Integer,
         Token_Type::Semicolon,
-        Token_Type::Print
-    };
+        Token_Type::Print};
 
     for (std::size_t i = 0; i < std::size(expected_types); ++i)
     {
         const auto token = lexer.next_token();
 
         ASSERT_NE(token, nullptr);
-        EXPECT_EQ(token -> token_type, expected_types[i]);
+        EXPECT_EQ(token->token_type, expected_types[i]);
     }
 
     try
@@ -552,7 +545,7 @@ TEST(LexerTest, ReportsIncompleteLogicalOperatorLocation)
         catch (const std::runtime_error& error)
         {
             const std::string expected = file_name + ":2:3: ошибка: ожидался второй '" + operation.front() +
-                "' для оператора '" + operation + "'";
+                                         "' для оператора '" + operation + "'";
             EXPECT_EQ(error.what(), expected);
         }
     }

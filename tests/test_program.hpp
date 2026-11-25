@@ -12,8 +12,8 @@
 
 inline std::string test_file_name()
 {
-    const auto* test = testing::UnitTest::GetInstance() -> current_test_info();
-    return std::string(test -> test_suite_name()) + "_" + test -> name() + ".pcl";
+    const auto* test = testing::UnitTest::GetInstance()->current_test_info();
+    return std::string(test->test_suite_name()) + "_" + test->name() + ".pcl";
 }
 
 inline std::unique_ptr<Block_Stmt> parse_program(const std::string& source)
@@ -22,7 +22,7 @@ inline std::unique_ptr<Block_Stmt> parse_program(const std::string& source)
     std::ofstream file(name);
     file << source;
     file.close();
-    
+
     if (!file)
     {
         throw std::logic_error("Не удалось записать " + name);
@@ -40,9 +40,9 @@ class Test_Streams
         std::istringstream input;
         std::ostringstream output;
 
-        Test_Streams():
-            old_input(std::cin.rdbuf(input.rdbuf())),
-            old_output(std::cout.rdbuf(output.rdbuf()))
+        Test_Streams()
+            : old_input(std::cin.rdbuf(input.rdbuf())),
+              old_output(std::cout.rdbuf(output.rdbuf()))
         {
         }
 

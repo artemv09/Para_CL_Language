@@ -33,7 +33,7 @@ class Node
         Node_Type node_type;
 
         explicit Node(Source_Location location, Node_Type node_type);
-        
+
         virtual ~Node() = default;
 
         virtual std::size_t write_graphviz(Graphviz_Writer& writer) const = 0;
@@ -72,7 +72,6 @@ class Variable_Expr : public Expr
 class Input_Expr : public Expr
 {
     public:
-
         explicit Input_Expr(Source_Location location);
         std::size_t write_graphviz(Graphviz_Writer& writer) const override;
 };

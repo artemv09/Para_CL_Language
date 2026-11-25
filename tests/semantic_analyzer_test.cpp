@@ -109,7 +109,6 @@ TEST(SemanticAnalyzerTest, AcceptsIfWithoutElse)
     EXPECT_NO_THROW(analyzer.segmantic_check(program.get()));
 }
 
-
 TEST(SemanticAnalyzerTest, ReportsVariableLocation)
 {
     Segmantic_Analiz analyzer(test_file_name());

@@ -5,7 +5,8 @@
 #include <system_error>
 #include <utility>
 
-Parser::Parser(Lexer& lexer, std::string file_name): lexer(lexer), file_name(std::move(file_name))
+Parser::Parser(Lexer& lexer, std::string file_name)
+    : lexer(lexer), file_name(std::move(file_name))
 {
     advance();
 }
@@ -17,7 +18,7 @@ void Parser::advance()
 
 bool Parser::check(Token_Type type) const
 {
-    return current_token -> token_type == type;
+    return current_token->token_type == type;
 }
 
 bool Parser::match(Token_Type type)
@@ -45,8 +46,8 @@ Token_Value Parser::expect(Token_Type type, const std::string& expected)
 
 void Parser::error(const std::string& expected) const
 {
-    const std::string received = check(Token_Type::EndFile) ? "конец файла" : "'" + current_token -> token_name + "'";
-    const Diagnostic diagnostic{current_token -> location, "ожидалось " + expected + ", получен " + received};
+    const std::string received = check(Token_Type::EndFile) ? "конец файла" : "'" + current_token->token_name + "'";
+    const Diagnostic diagnostic{current_token->location, "ожидалось " + expected + ", получен " + received};
 
     throw std::runtime_error(diagnostic.format(file_name));
 }
@@ -62,26 +63,32 @@ std::unique_ptr<Block_Stmt> Parser::parse_program()
             continue;
         }
 
-        program -> statements.push_back(parse_statement());
+        program->statements.push_back(parse_statement());
     }
     return program;
 }
 
 std::unique_ptr<Stmt> Parser::parse_statement()
 {
-    switch (current_token -> token_type)
+    switch (current_token->token_type)
     {
-        case Token_Type::Identifier: return parse_assignment();
-        case Token_Type::Print: return parse_print();
-        case Token_Type::LeftBrace: return parse_block();
-        case Token_Type::If: return parse_if();
-        case Token_Type::While: return parse_while();
+        case Token_Type::Identifier:
+            return parse_assignment();
+        case Token_Type::Print:
+            return parse_print();
+        case Token_Type::LeftBrace:
+            return parse_block();
+        case Token_Type::If:
+            return parse_if();
+        case Token_Type::While:
+            return parse_while();
         case Token_Type::Else:
         {
-            const Diagnostic diagnostic{current_token -> location, "'else' без соответствующего 'if'"};
+            const Diagnostic diagnostic{current_token->location, "'else' без соответствующего 'if'"};
             throw std::runtime_error(diagnostic.format(file_name));
         }
-        default: error("начало инструкции (имя переменной, 'print', '{', 'if' или 'while')");
+        default:
+            error("начало инструкции (имя переменной, 'print', '{', 'if' или 'while')");
     }
 }
 
@@ -97,7 +104,7 @@ std::unique_ptr<Block_Stmt> Parser::parse_block()
         {
             error("'}'");
         }
-        block -> statements.push_back(parse_statement());
+        block->statements.push_back(parse_statement());
     }
 
     expect(Token_Type::RightBrace, "'}'");
@@ -221,7 +228,7 @@ std::unique_ptr<Expr> Parser::parse_equality()
 std::unique_ptr<Expr> Parser::parse_comparison()
 {
     auto left = parse_additive();
-    
+
     while (check(Token_Type::Less) || check(Token_Type::LessEqual) || check(Token_Type::Greater) || check(Token_Type::GreaterEqual))
     {
         const auto operation = *current_token;
@@ -317,14 +324,14 @@ std::unique_ptr<Expr> Parser::parse_primary()
 
         if (check(Token_Type::Assign))
         {
-            if (left -> node_type != Node_Type::Variable)
+            if (left->node_type != Node_Type::Variable)
             {
                 error("имя переменной слева от '='");
             }
 
             const auto operation = *current_token;
-            advance();                       
-            auto right = parse_expression(); 
+            advance();
+            auto right = parse_expression();
 
             left = std::make_unique<Binary_Expr>(operation.location, operation.token_type, std::move(left), std::move(right));
         }

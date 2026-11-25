@@ -79,7 +79,7 @@ std::unique_ptr<Token_Value> Lexer::next_token()
 
     const auto end = code_text.end();
     const auto token_location = location;
-    
+
     if (iterator_code == end)
     {
         return create_token(Token_Type::EndFile, "", token_location);
@@ -104,8 +104,7 @@ std::unique_ptr<Token_Value> Lexer::next_token()
         do
         {
             advance();
-        }
-        while (iterator_code != end && (is_identifier_start(*iterator_code) || is_digit(*iterator_code)));
+        } while (iterator_code != end && (is_identifier_start(*iterator_code) || is_digit(*iterator_code)));
 
         std::string token_name(start, iterator_code);
         Token_Type token_type = Token_Type::Identifier;
@@ -135,8 +134,7 @@ std::unique_ptr<Token_Value> Lexer::next_token()
         do
         {
             advance();
-        }
-        while (iterator_code != end && is_digit(*iterator_code));
+        } while (iterator_code != end && is_digit(*iterator_code));
 
         if (iterator_code != end && is_identifier_start(*iterator_code))
         {
@@ -149,7 +147,7 @@ std::unique_ptr<Token_Value> Lexer::next_token()
 
     const char character = *iterator_code;
     advance();
-    
+
     Token_Type token_type;
 
     switch (character)
@@ -207,7 +205,7 @@ std::unique_ptr<Token_Value> Lexer::next_token()
             if (iterator_code == end || *iterator_code != character)
             {
                 const Diagnostic diagnostic{token_location, std::string("ожидался второй '") + character +
-                                            "' для оператора '" + std::string(2, character) + "'"};
+                                                                "' для оператора '" + std::string(2, character) + "'"};
                 throw std::runtime_error(diagnostic.format(file_name));
             }
             advance();
@@ -267,4 +265,3 @@ std::unique_ptr<Token_Value> Lexer::next_token()
 
     return create_token(token_type, std::string(start, iterator_code), token_location);
 }
-

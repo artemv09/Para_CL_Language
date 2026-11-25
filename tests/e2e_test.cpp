@@ -11,79 +11,79 @@
 
 namespace
 {
-    namespace fs = std::filesystem;
+namespace fs = std::filesystem;
 
-    struct Run_Result
-    {
+struct Run_Result
+{
         int exit_code;
         std::string stdout_text;
         std::string stderr_text;
-    };
+};
 
-    class Temporary_Directory
-    {
-        public:
-            fs::path path;
+class Temporary_Directory
+{
+    public:
+        fs::path path;
 
-            Temporary_Directory()
+        Temporary_Directory()
+        {
+            const auto name = fs::path(test_file_name()).stem().string();
+            for (unsigned i = 0;; ++i)
             {
-                const auto name = fs::path(test_file_name()).stem().string();
-                for (unsigned i = 0; ; ++i)
+                path = "paracl-" + name + "-" + std::to_string(i);
+                if (fs::create_directory(path))
                 {
-                    path = "paracl-" + name + "-" + std::to_string(i);
-                    if (fs::create_directory(path))
-                    {
-                        return;
-                    }
+                    return;
                 }
             }
+        }
 
-            ~Temporary_Directory()
+        ~Temporary_Directory()
+        {
+            std::error_code error;
+            fs::remove_all(path, error);
+
+            if (error)
             {
-                std::error_code error;
-                fs::remove_all(path, error);
-
-                if (error)
-                {
-                    ADD_FAILURE() << "Не удалось удалить " << path << ": " << error.message();
-                }
+                ADD_FAILURE() << "Не удалось удалить " << path << ": " << error.message();
             }
-
-            Temporary_Directory(const Temporary_Directory&) = delete;
-            Temporary_Directory& operator=(const Temporary_Directory&) = delete;
-    };
-
-    void write_file(const fs::path& path, const std::string& text)
-    {
-        std::ofstream file(path);
-        file << text;
-        file.close();
-
-        if (!file)
-        {
-            throw std::runtime_error("Не удалось записать " + path.string());
-        }
-    }
-
-    std::string read_file(const fs::path& path)
-    {
-        std::ifstream file(path);
-        if (!file)
-        {
-            throw std::runtime_error("Не удалось открыть " + path.string());
         }
 
-        return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+        Temporary_Directory(const Temporary_Directory&) = delete;
+        Temporary_Directory& operator=(const Temporary_Directory&) = delete;
+};
+
+void write_file(const fs::path& path, const std::string& text)
+{
+    std::ofstream file(path);
+    file << text;
+    file.close();
+
+    if (!file)
+    {
+        throw std::runtime_error("Не удалось записать " + path.string());
+    }
+}
+
+std::string read_file(const fs::path& path)
+{
+    std::ifstream file(path);
+    if (!file)
+    {
+        throw std::runtime_error("Не удалось открыть " + path.string());
     }
 
-    Run_Result run_paracl(const std::string& file_name, const std::string& input)
-    {
-        const Temporary_Directory directory;
-        const auto program = fs::path(PARACL_E2E_DIR) / file_name;
+    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+}
 
-        write_file(directory.path / "program_path", program.generic_string());
-        write_file(directory.path / "stdin", input);
-        write_file(directory.path / "run.cmake", R"cmake(
+Run_Result run_paracl(const std::string& file_name, const std::string& input)
+{
+    const Temporary_Directory directory;
+    const auto program = fs::path(PARACL_E2E_DIR) / file_name;
+
+    write_file(directory.path / "program_path", program.generic_string());
+    write_file(directory.path / "stdin", input);
+    write_file(directory.path / "run.cmake", R"cmake(
             file(READ program_path program)
             execute_process(
                 COMMAND [==[)cmake" PARACL_EXECUTABLE R"cmake(]==] "${program}"
@@ -99,32 +99,32 @@ namespace
             file(WRITE exit_code "${exit_code}")
         )cmake");
 
-        const auto command = "cd \"" + directory.path.string() + "\" && cmake -P run.cmake";
+    const auto command = "cd \"" + directory.path.string() + "\" && cmake -P run.cmake";
 
-        if (std::system(command.c_str()) != 0)
-        {
-            throw std::runtime_error("Не удалось завершить запуск paracl");
-        }
-
-        return {std::stoi(read_file(directory.path / "exit_code")), read_file(directory.path / "stdout"), read_file(directory.path / "stderr")};
-    }
-
-    void expect_success(const Run_Result& result, const std::string& expected_output)
+    if (std::system(command.c_str()) != 0)
     {
-        EXPECT_EQ(result.exit_code, 0);
-        EXPECT_EQ(result.stdout_text, expected_output);
-        EXPECT_EQ(result.stderr_text, "");
+        throw std::runtime_error("Не удалось завершить запуск paracl");
     }
 
-    void expect_error(const std::string& file_name, const std::string& input, const std::string& expected_output, const std::string& diagnostic)
-    {
-        const auto result = run_paracl(file_name, input);
-        const auto program = fs::path(PARACL_E2E_DIR) / file_name;
-        EXPECT_NE(result.exit_code, 0);
-        EXPECT_EQ(result.stdout_text, expected_output);
-        EXPECT_EQ(result.stderr_text, program.generic_string() + ":" + diagnostic + "\n");
-    }
+    return {std::stoi(read_file(directory.path / "exit_code")), read_file(directory.path / "stdout"), read_file(directory.path / "stderr")};
 }
+
+void expect_success(const Run_Result& result, const std::string& expected_output)
+{
+    EXPECT_EQ(result.exit_code, 0);
+    EXPECT_EQ(result.stdout_text, expected_output);
+    EXPECT_EQ(result.stderr_text, "");
+}
+
+void expect_error(const std::string& file_name, const std::string& input, const std::string& expected_output, const std::string& diagnostic)
+{
+    const auto result = run_paracl(file_name, input);
+    const auto program = fs::path(PARACL_E2E_DIR) / file_name;
+    EXPECT_NE(result.exit_code, 0);
+    EXPECT_EQ(result.stdout_text, expected_output);
+    EXPECT_EQ(result.stderr_text, program.generic_string() + ":" + diagnostic + "\n");
+}
+} // namespace
 
 TEST(E2E, NestedAssignmentValues)
 {

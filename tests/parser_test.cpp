@@ -8,54 +8,54 @@
 
 namespace
 {
-    template<class T, class U>
-    const T& node_as(const std::unique_ptr<U>& node)
+template <class T, class U>
+const T& node_as(const std::unique_ptr<U>& node)
+{
+    if (!node)
     {
-        if (!node)
-        {
-            throw std::logic_error("В дереве отсутствует ожидаемый узел");
-        }
-        return dynamic_cast<const T&>(*node);
+        throw std::logic_error("В дереве отсутствует ожидаемый узел");
     }
+    return dynamic_cast<const T&>(*node);
+}
 
-    void expect_location(const Node& node, std::size_t line, std::size_t column, std::size_t offset)
+void expect_location(const Node& node, std::size_t line, std::size_t column, std::size_t offset)
+{
+    EXPECT_EQ(node.location.line, line);
+    EXPECT_EQ(node.location.column, column);
+    EXPECT_EQ(node.location.offset, offset);
+}
+
+void expect_parse_error(const std::string& source, const std::string& expected)
+{
+    SCOPED_TRACE(source);
+    try
     {
-        EXPECT_EQ(node.location.line, line);
-        EXPECT_EQ(node.location.column, column);
-        EXPECT_EQ(node.location.offset, offset);
+        parse_program(source);
+        FAIL() << "Ожидалась ошибка разбора";
     }
-
-    void expect_parse_error(const std::string& source, const std::string& expected)
+    catch (const std::runtime_error& error)
     {
-        SCOPED_TRACE(source);
-        try
-        {
-            parse_program(source);
-            FAIL() << "Ожидалась ошибка разбора";
-        }
-        catch (const std::runtime_error& error)
-        {
-            const std::string message = error.what();
-            EXPECT_NE(message.find(expected), std::string::npos) << message;
-        }
+        const std::string message = error.what();
+        EXPECT_NE(message.find(expected), std::string::npos) << message;
     }
 }
+} // namespace
 
 TEST(ParserTest, EmptyProgramProducesEmptyBlock)
 {
     const auto program = parse_program("");
 
     ASSERT_NE(program, nullptr);
-    EXPECT_TRUE(program -> statements.empty());
-    EXPECT_EQ(program -> node_type, Node_Type::Block);
+    EXPECT_TRUE(program->statements.empty());
+    EXPECT_EQ(program->node_type, Node_Type::Block);
     expect_location(*program, 1, 1, 0);
 }
 
 TEST(ParserTest, ParsesAssignmentTargetAndExpression)
 {
     const auto program = parse_program("x=52;");
-    ASSERT_EQ(program -> statements.size(), 1u);
-    const auto& assignment = node_as<Assignment_Stmt>(program -> statements.at(0));
+    ASSERT_EQ(program->statements.size(), 1u);
+    const auto& assignment = node_as<Assignment_Stmt>(program->statements.at(0));
 
     EXPECT_EQ(node_as<Variable_Expr>(assignment.target).name, "x");
     EXPECT_EQ(node_as<Integer_Expr>(assignment.expression).value, 52);
@@ -64,17 +64,17 @@ TEST(ParserTest, ParsesAssignmentTargetAndExpression)
 TEST(ParserTest, ParsesPrintAndInput)
 {
     const auto program = parse_program("print ?;");
-    const auto& print = node_as<Print_Stmt>(program -> statements.at(0));
+    const auto& print = node_as<Print_Stmt>(program->statements.at(0));
     EXPECT_NE(dynamic_cast<const Input_Expr*>(print.expression.get()), nullptr);
 }
 
 TEST(ParserTest, PreservesStatementOrder)
 {
     const auto program = parse_program("x=1; print x; x=2;");
-    ASSERT_EQ(program -> statements.size(), 3);
-    const auto& first = node_as<Assignment_Stmt>(program -> statements.at(0));
-    const auto& print = node_as<Print_Stmt>(program -> statements.at(1));
-    const auto& last = node_as<Assignment_Stmt>(program -> statements.at(2));
+    ASSERT_EQ(program->statements.size(), 3);
+    const auto& first = node_as<Assignment_Stmt>(program->statements.at(0));
+    const auto& print = node_as<Print_Stmt>(program->statements.at(1));
+    const auto& last = node_as<Assignment_Stmt>(program->statements.at(2));
 
     EXPECT_EQ(node_as<Integer_Expr>(first.expression).value, 1);
     EXPECT_EQ(node_as<Variable_Expr>(print.expression).name, "x");
@@ -84,7 +84,7 @@ TEST(ParserTest, PreservesStatementOrder)
 TEST(ParserTest, MultiplicationBindsTighterThanAddition)
 {
     const auto program = parse_program("print 2+3*4;");
-    const auto& print = node_as<Print_Stmt>(program -> statements.at(0));
+    const auto& print = node_as<Print_Stmt>(program->statements.at(0));
     const auto& root = node_as<Binary_Expr>(print.expression);
     const auto& nested = node_as<Binary_Expr>(root.right);
 
@@ -98,7 +98,7 @@ TEST(ParserTest, MultiplicationBindsTighterThanAddition)
 TEST(ParserTest, ParenthesesOverridePrecedence)
 {
     const auto program = parse_program("print ((2+3))*4;");
-    const auto& print = node_as<Print_Stmt>(program -> statements.at(0));
+    const auto& print = node_as<Print_Stmt>(program->statements.at(0));
     const auto& root = node_as<Binary_Expr>(print.expression);
     const auto& nested = node_as<Binary_Expr>(root.left);
 
@@ -112,7 +112,7 @@ TEST(ParserTest, ParenthesesOverridePrecedence)
 TEST(ParserTest, SubtractionIsLeftAssociative)
 {
     const auto program = parse_program("print 10-3-2;");
-    const auto& print = node_as<Print_Stmt>(program -> statements.at(0));
+    const auto& print = node_as<Print_Stmt>(program->statements.at(0));
     const auto& root = node_as<Binary_Expr>(print.expression);
     const auto& nested = node_as<Binary_Expr>(root.left);
 
@@ -126,7 +126,7 @@ TEST(ParserTest, SubtractionIsLeftAssociative)
 TEST(ParserTest, DivisionAndModuloAreLeftAssociative)
 {
     const auto program = parse_program("print 20/3%2;");
-    const auto& print = node_as<Print_Stmt>(program -> statements.at(0));
+    const auto& print = node_as<Print_Stmt>(program->statements.at(0));
     const auto& root = node_as<Binary_Expr>(print.expression);
     const auto& nested = node_as<Binary_Expr>(root.left);
 
@@ -140,7 +140,7 @@ TEST(ParserTest, DivisionAndModuloAreLeftAssociative)
 TEST(ParserTest, ParsesNestedUnaryOperators)
 {
     const auto program = parse_program("print -+x*2;");
-    const auto& print = node_as<Print_Stmt>(program -> statements.at(0));
+    const auto& print = node_as<Print_Stmt>(program->statements.at(0));
     const auto& product = node_as<Binary_Expr>(print.expression);
     const auto& minus = node_as<Unary_Expr>(product.left);
     const auto& plus = node_as<Unary_Expr>(minus.operand);
@@ -154,7 +154,7 @@ TEST(ParserTest, ParsesNestedUnaryOperators)
 TEST(ParserTest, LogicalOrContainsLogicalAndAndUnaryNot)
 {
     const auto program = parse_program("print a || b && !c;");
-    const auto& print = node_as<Print_Stmt>(program -> statements.at(0));
+    const auto& print = node_as<Print_Stmt>(program->statements.at(0));
     const auto& root = node_as<Binary_Expr>(print.expression);
     const auto& conjunction = node_as<Binary_Expr>(root.right);
     const auto& negation = node_as<Unary_Expr>(conjunction.right);
@@ -170,7 +170,7 @@ TEST(ParserTest, LogicalOrContainsLogicalAndAndUnaryNot)
 TEST(ParserTest, EqualityBindsTighterThanLogicalAnd)
 {
     const auto program = parse_program("print a && b == c;");
-    const auto& print = node_as<Print_Stmt>(program -> statements.at(0));
+    const auto& print = node_as<Print_Stmt>(program->statements.at(0));
     const auto& root = node_as<Binary_Expr>(print.expression);
     const auto& equality = node_as<Binary_Expr>(root.right);
 
@@ -183,7 +183,7 @@ TEST(ParserTest, EqualityBindsTighterThanLogicalAnd)
 TEST(ParserTest, ParenthesesOverrideLogicalPrecedence)
 {
     const auto program = parse_program("print (a || b) && !(c == d);");
-    const auto& print = node_as<Print_Stmt>(program -> statements.at(0));
+    const auto& print = node_as<Print_Stmt>(program->statements.at(0));
     const auto& root = node_as<Binary_Expr>(print.expression);
     const auto& negation = node_as<Unary_Expr>(root.right);
 
@@ -197,11 +197,11 @@ TEST(ParserTest, LogicalOperatorsAreLeftAssociative)
 {
     const auto program = parse_program("print a || b || c; print a && b && c;");
     const Token_Type operations[] = {Token_Type::LogicOr, Token_Type::LogicAnd};
-    ASSERT_EQ(program -> statements.size(), std::size(operations));
+    ASSERT_EQ(program->statements.size(), std::size(operations));
 
     for (std::size_t i = 0; i < std::size(operations); ++i)
     {
-        const auto& print = node_as<Print_Stmt>(program -> statements.at(i));
+        const auto& print = node_as<Print_Stmt>(program->statements.at(i));
         const auto& root = node_as<Binary_Expr>(print.expression);
         const auto& nested = node_as<Binary_Expr>(root.left);
 
@@ -216,9 +216,9 @@ TEST(ParserTest, LogicalOperatorsAreLeftAssociative)
 TEST(ParserTest, ParsesNestedBlocks)
 {
     const auto program = parse_program("{} {{}}");
-    ASSERT_EQ(program -> statements.size(), 2u);
-    const auto& first = node_as<Block_Stmt>(program -> statements.at(0));
-    const auto& second = node_as<Block_Stmt>(program -> statements.at(1));
+    ASSERT_EQ(program->statements.size(), 2u);
+    const auto& first = node_as<Block_Stmt>(program->statements.at(0));
+    const auto& second = node_as<Block_Stmt>(program->statements.at(1));
 
     EXPECT_TRUE(first.statements.empty());
     ASSERT_EQ(second.statements.size(), 1u);
@@ -228,7 +228,7 @@ TEST(ParserTest, ParsesNestedBlocks)
 TEST(ParserTest, IfWithoutElseHasNoAlternative)
 {
     const auto program = parse_program("if(x){}");
-    const auto& branch = node_as<If_Stmt>(program -> statements.at(0));
+    const auto& branch = node_as<If_Stmt>(program->statements.at(0));
 
     EXPECT_EQ(node_as<Variable_Expr>(branch.condition).name, "x");
     ASSERT_NE(branch.body, nullptr);
@@ -242,7 +242,7 @@ TEST(ParserTest, ParsesElseIfChain)
     {
         SCOPED_TRACE(ending);
         const auto program = parse_program("if(a){}else if(b){}else if(c){}" + ending);
-        const auto& first = node_as<If_Stmt>(program -> statements.at(0));
+        const auto& first = node_as<If_Stmt>(program->statements.at(0));
         const auto& second = node_as<If_Stmt>(first.alternative);
         const auto& third = node_as<If_Stmt>(second.alternative);
 
@@ -263,15 +263,15 @@ TEST(ParserTest, ParsesElseIfChain)
 TEST(ParserTest, ParsesWhileConditionAndBody)
 {
     const auto program = parse_program("while(x>0){x=x-1;}");
-    const auto& loop = node_as<While_Stmt>(program -> statements.at(0));
+    const auto& loop = node_as<While_Stmt>(program->statements.at(0));
     const auto& condition = node_as<Binary_Expr>(loop.condition);
 
     EXPECT_EQ(condition.operation, Token_Type::Greater);
     EXPECT_EQ(node_as<Variable_Expr>(condition.left).name, "x");
     EXPECT_EQ(node_as<Integer_Expr>(condition.right).value, 0);
     ASSERT_NE(loop.body, nullptr);
-    ASSERT_EQ(loop.body -> statements.size(), 1u);
-    const auto& assignment = node_as<Assignment_Stmt>(loop.body -> statements.at(0));
+    ASSERT_EQ(loop.body->statements.size(), 1u);
+    const auto& assignment = node_as<Assignment_Stmt>(loop.body->statements.at(0));
     EXPECT_EQ(node_as<Variable_Expr>(assignment.target).name, "x");
     const auto& difference = node_as<Binary_Expr>(assignment.expression);
     EXPECT_EQ(difference.operation, Token_Type::Minus);
@@ -282,7 +282,7 @@ TEST(ParserTest, ParsesWhileConditionAndBody)
 TEST(ParserTest, PreservesNodeLocations)
 {
     const auto program = parse_program("\n {\n  print x+12;\n }");
-    const auto& block = node_as<Block_Stmt>(program -> statements.at(0));
+    const auto& block = node_as<Block_Stmt>(program->statements.at(0));
     const auto& print = node_as<Print_Stmt>(block.statements.at(0));
     const auto& sum = node_as<Binary_Expr>(print.expression);
 
@@ -297,15 +297,15 @@ TEST(ParserTest, PreservesNodeLocations)
 TEST(ParserTest, NodeTagsMatchDynamicTypes)
 {
     const auto program = parse_program("x=?; if(x){while(x){print -x-1;}}");
-    const auto& assignment = node_as<Assignment_Stmt>(program -> statements.at(0));
-    const auto& branch = node_as<If_Stmt>(program -> statements.at(1));
+    const auto& assignment = node_as<Assignment_Stmt>(program->statements.at(0));
+    const auto& branch = node_as<If_Stmt>(program->statements.at(1));
     const auto& body = node_as<Block_Stmt>(branch.body);
     const auto& loop = node_as<While_Stmt>(body.statements.at(0));
     ASSERT_NE(loop.body, nullptr);
-    const auto& print = node_as<Print_Stmt>(loop.body -> statements.at(0));
+    const auto& print = node_as<Print_Stmt>(loop.body->statements.at(0));
     const auto& difference = node_as<Binary_Expr>(print.expression);
 
-    EXPECT_EQ(program -> node_type, Node_Type::Block);
+    EXPECT_EQ(program->node_type, Node_Type::Block);
     EXPECT_EQ(assignment.node_type, Node_Type::Assignment);
     EXPECT_EQ(node_as<Input_Expr>(assignment.expression).node_type, Node_Type::Input);
     EXPECT_EQ(node_as<Variable_Expr>(branch.condition).node_type, Node_Type::Variable);
@@ -367,14 +367,14 @@ TEST(ParserTest, AcceptsEmptyStatement)
 {
     const auto program = parse_program(";");
     ASSERT_NE(program, nullptr);
-    EXPECT_EQ(program -> node_type, Node_Type::Block);
-    EXPECT_TRUE(program -> statements.empty());
+    EXPECT_EQ(program->node_type, Node_Type::Block);
+    EXPECT_TRUE(program->statements.empty());
 }
 
 TEST(ParserTest, ParsesSingleStatementIfAndElseBodies)
 {
     const auto program = parse_program("if(1) print 2; else x=3;");
-    const auto& branch = node_as<If_Stmt>(program -> statements.at(0));
+    const auto& branch = node_as<If_Stmt>(program->statements.at(0));
     const auto& print = node_as<Print_Stmt>(branch.body);
     const auto& assignment = node_as<Assignment_Stmt>(branch.alternative);
 

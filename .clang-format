@@ -1,0 +1,10 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+UseTab: Never
+BreakBeforeBraces: Allman
+AllowShortFunctionsOnASingleLine: None
+IndentAccessModifiers: true
+IndentCaseLabels: true
+PointerAlignment: Left
+SortIncludes: Never
+ColumnLimit: 0

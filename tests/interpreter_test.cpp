@@ -6,48 +6,48 @@
 
 namespace
 {
-    const std::string minimum = "-9223372036854775808";
-    const std::string maximum = "9223372036854775807";
+const std::string minimum = "-9223372036854775808";
+const std::string maximum = "9223372036854775807";
 
-    std::unique_ptr<Block_Stmt> checked_program(const std::string& source)
-    {
-        auto program = parse_program(source);
-        Segmantic_Analiz analyzer(test_file_name());
-        analyzer.segmantic_check(program.get());
-        return program;
-    }
+std::unique_ptr<Block_Stmt> checked_program(const std::string& source)
+{
+    auto program = parse_program(source);
+    Segmantic_Analiz analyzer(test_file_name());
+    analyzer.segmantic_check(program.get());
+    return program;
+}
 
-    std::string run_program(const std::string& source, const std::string& input = "")
+std::string run_program(const std::string& source, const std::string& input = "")
+{
+    const auto program = checked_program(source);
+    Test_Streams streams;
+    streams.input.str(input);
+
+    Interpreter interpreter;
+    interpreter.run_code(program.get());
+    return streams.output.str();
+}
+
+void expect_runtime_error(const std::string& source, const std::string& expected, const std::string& input = "")
+{
+    SCOPED_TRACE(source + " (ввод: " + input + ")");
+    const auto program = checked_program(source);
+    Test_Streams streams;
+    streams.input.str(input);
+
+    Interpreter interpreter(test_file_name());
+    try
     {
-        const auto program = checked_program(source);
-        Test_Streams streams;
-        streams.input.str(input);
-        
-        Interpreter interpreter;
         interpreter.run_code(program.get());
-        return streams.output.str();
+        FAIL() << "Ожидалась ошибка исполнения";
     }
-
-    void expect_runtime_error(const std::string& source, const std::string& expected, const std::string& input = "")
+    catch (const std::runtime_error& error)
     {
-        SCOPED_TRACE(source + " (ввод: " + input + ")");
-        const auto program = checked_program(source);
-        Test_Streams streams;
-        streams.input.str(input);
-
-        Interpreter interpreter(test_file_name());
-        try
-        {
-            interpreter.run_code(program.get());
-            FAIL() << "Ожидалась ошибка исполнения";
-        }
-        catch (const std::runtime_error& error)
-        {
-            const std::string message = error.what();
-            EXPECT_NE(message.find(expected), std::string::npos) << message;
-        }
+        const std::string message = error.what();
+        EXPECT_NE(message.find(expected), std::string::npos) << message;
     }
 }
+} // namespace
 
 TEST(InterpreterTest, EmptyProgramNoOutput)
 {

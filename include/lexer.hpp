@@ -24,10 +24,10 @@ class Lexer
 
         Lexer() = default;
 
-        Lexer(const std::string& file_name):
-            file_name(file_name),
-            code_text(read_file(file_name)),
-            iterator_code(code_text.begin())
+        Lexer(const std::string& file_name)
+            : file_name(file_name),
+              code_text(read_file(file_name)),
+              iterator_code(code_text.begin())
         {
         }
 

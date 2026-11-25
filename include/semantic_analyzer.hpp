@@ -11,16 +11,16 @@
 #include <utility>
 
 enum class Assigment_Parent
-        {
-            Right,
-            Left,
-            Non
-        };
+{
+    Right,
+    Left,
+    Non
+};
 
 class Segmantic_Analiz
 {
     private:
-        using Root_Ast = std::unique_ptr<Block_Stmt>; 
+        using Root_Ast = std::unique_ptr<Block_Stmt>;
 
         std::string file_name;
         std::vector<std::unordered_set<std::string>> scopes;
@@ -29,7 +29,8 @@ class Segmantic_Analiz
         void error_undeclared(const std::string& name, const Source_Location& location) const;
 
     public:
-        Segmantic_Analiz(std::string file_name): file_name(std::move(file_name))
+        Segmantic_Analiz(std::string file_name)
+            : file_name(std::move(file_name))
         {
         }
 
@@ -39,7 +40,6 @@ class Segmantic_Analiz
         Segmantic_Analiz& operator=(Segmantic_Analiz&&) = delete;
 
         void segmantic_check(Node* node, Assigment_Parent assigment_referaral = Assigment_Parent::Non);
-
-    };
+};
 
 #endif

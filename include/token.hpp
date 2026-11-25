@@ -37,17 +37,17 @@ enum class Token_Type
     RightBrace,
     Semicolon,
     Question,
-    
+
     LogicNo,
     LogicAnd,
     LogicOr
 };
 
-typedef struct 
+typedef struct
 {
-    Token_Type token_type;
-    std::string token_name;
-    Source_Location location{};
+        Token_Type token_type;
+        std::string token_name;
+        Source_Location location{};
 } Token_Value;
 
 std::unique_ptr<Token_Value> create_token(Token_Type token_type, std::string token_name, Source_Location location);
