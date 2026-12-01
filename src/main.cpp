@@ -9,7 +9,7 @@
 
 int main(int argc, char* argv[])
 {
-    if (argc != 2)
+    if (argc != 2) //boost;;program_option
     {
         std::cerr << "ошибка в колличестве переданных аргументов\n";
         return 1;

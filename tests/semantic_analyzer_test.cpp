@@ -39,6 +39,14 @@ TEST(SemanticAnalyzerTest, ChecksInitializerBeforeDeclaration)
     expect_undeclared(analyzer, "x=x+1;", "x");
 }
 
+TEST(SemanticAnalyzerTest, ClearsNestedScopesAfterFailedAssignmentExpression)
+{
+    Segmantic_Analiz analyzer(test_file_name());
+    expect_undeclared(analyzer, "outer=1; {inner=2; print (x=x+1);}", "x");
+    expect_undeclared(analyzer, "print outer;", "outer");
+    expect_undeclared(analyzer, "print inner;", "inner");
+}
+
 TEST(SemanticAnalyzerTest, AcceptsReassignment)
 {
     Segmantic_Analiz analyzer(test_file_name());

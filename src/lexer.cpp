@@ -5,10 +5,10 @@
 #include <iterator>
 #include <stdexcept>
 #include <utility>
-
+//TODO посмотреть Bison
 std::string Lexer::read_file(const std::string& file_name)
 {
-    std::ifstream file(file_name);
+    std::ifstream file(file_name); //TODO изменить помарка при исключении ios::execpetion
 
     if (!file)
     {

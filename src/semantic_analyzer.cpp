@@ -1,111 +1,98 @@
 #include "semantic_analyzer.hpp"
 
-void Segmantic_Analiz::segmantic_check(Node* node, Assigment_Parent assigment_referaral)
+#include <stdexcept>
+
+void Segmantic_Analiz::segmantic_check(const Node* node)
 {
-    if (node->node_type == Node_Type::Variable)
+    node->accept(*this);
+}
+
+void Segmantic_Analiz::visit(const Integer_Expr&)
+{
+}
+
+void Segmantic_Analiz::visit(const Variable_Expr& node)
+{
+    if (!checking_presence_advance(node.name))
     {
-        const std::string& name = static_cast<Variable_Expr*>(node)->name;
-
-        if (assigment_referaral == Assigment_Parent::Right || assigment_referaral == Assigment_Parent::Non)
-        {
-            if (!checking_presence_advance(name))
-            {
-                error_undeclared(name, node->location);
-            }
-
-            return;
-        }
-        else
-        {
-            if (!checking_presence_advance(name))
-            {
-                scopes.back().insert(name);
-            }
-            return;
-        }
+        error_undeclared(node.name, node.location);
     }
+}
 
-    if (node->node_type == Node_Type::Assignment)
+void Segmantic_Analiz::visit(const Input_Expr&)
+{
+}
+
+void Segmantic_Analiz::visit(const Unary_Expr& node)
+{
+    node.operand->accept(*this);
+}
+
+void Segmantic_Analiz::visit(const Binary_Expr& node)
+{
+    if (node.operation == Token_Type::Assign)
     {
-        Assignment_Stmt* assignment = static_cast<Assignment_Stmt*>(node);
-        segmantic_check(assignment->expression.get(), Assigment_Parent::Right);
-        segmantic_check(assignment->target.get(), Assigment_Parent::Left);
+        node.right->accept(*this);
+        const auto& target = dynamic_cast<const Variable_Expr&>(*node.left);
+        declare_if_unknown(target.name);
         return;
     }
 
-    if (node->node_type == Node_Type::Block)
+    node.left->accept(*this);
+    node.right->accept(*this);
+}
+
+void Segmantic_Analiz::visit(const Assignment_Stmt& node)
+{
+    node.expression->accept(*this);
+    declare_if_unknown(node.target->name);
+}
+
+void Segmantic_Analiz::visit(const Print_Stmt& node)
+{
+    node.expression->accept(*this);
+}
+
+void Segmantic_Analiz::visit(const Block_Stmt& node)
+{
+    scopes.emplace_back();
+    try
     {
-        Block_Stmt* block = static_cast<Block_Stmt*>(node);
-        scopes.emplace_back();
-        try
+        for (const auto& statement : node.statements)
         {
-            std::size_t size_stat = block->statements.size();
-            for (std::size_t i = 0; i < size_stat; i++)
-            {
-                Node* block_node = block->statements.at(i).get();
-                segmantic_check(block_node, Assigment_Parent::Non);
-            }
+            statement->accept(*this);
         }
-        catch (...)
-        {
-            scopes.pop_back();
-            throw;
-        }
+    }
+    catch (...)
+    {
         scopes.pop_back();
-
-        return;
+        throw;
     }
+    scopes.pop_back();
+}
 
-    if (node->node_type == Node_Type::Unary)
+void Segmantic_Analiz::visit(const If_Stmt& node)
+{
+    node.condition->accept(*this);
+    node.body->accept(*this);
+    if (node.alternative)
     {
-        Unary_Expr* unary = static_cast<Unary_Expr*>(node);
-        segmantic_check(unary->operand.get(), Assigment_Parent::Non);
-        return;
+        node.alternative->accept(*this);
     }
+}
 
-    if (node->node_type == Node_Type::Binary)
+void Segmantic_Analiz::visit(const While_Stmt& node)
+{
+    node.condition->accept(*this);
+    node.body->accept(*this);
+}
+
+void Segmantic_Analiz::declare_if_unknown(const std::string& name)
+{
+    if (!checking_presence_advance(name))
     {
-        Binary_Expr* binary = static_cast<Binary_Expr*>(node);
-
-        if (binary->operation == Token_Type::Assign)
-        {
-            segmantic_check(binary->right.get(), Assigment_Parent::Right);
-            segmantic_check(binary->left.get(), Assigment_Parent::Left);
-            return;
-        }
-
-        segmantic_check(binary->left.get(), Assigment_Parent::Non);
-        segmantic_check(binary->right.get(), Assigment_Parent::Non);
-        return;
+        scopes.back().insert(name);
     }
-
-    if (node->node_type == Node_Type::Print)
-    {
-        Print_Stmt* print = static_cast<Print_Stmt*>(node);
-        segmantic_check(print->expression.get(), Assigment_Parent::Non);
-        return;
-    }
-
-    if (node->node_type == Node_Type::If)
-    {
-        If_Stmt* conditional = static_cast<If_Stmt*>(node);
-        segmantic_check(conditional->condition.get(), Assigment_Parent::Non);
-        segmantic_check(conditional->body.get(), Assigment_Parent::Non);
-        if (conditional->alternative)
-        {
-            segmantic_check(conditional->alternative.get(), Assigment_Parent::Non);
-        }
-        return;
-    }
-
-    if (node->node_type == Node_Type::While)
-    {
-        While_Stmt* loop = static_cast<While_Stmt*>(node);
-        segmantic_check(loop->condition.get(), Assigment_Parent::Non);
-        segmantic_check(loop->body.get(), Assigment_Parent::Non);
-        return;
-    }
-    return;
 }
 
 bool Segmantic_Analiz::checking_presence_advance(const std::string& name) const

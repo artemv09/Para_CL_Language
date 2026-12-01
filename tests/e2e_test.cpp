@@ -51,6 +51,8 @@ class Temporary_Directory
 
         Temporary_Directory(const Temporary_Directory&) = delete;
         Temporary_Directory& operator=(const Temporary_Directory&) = delete;
+        Temporary_Directory(Temporary_Directory&&) = delete;
+        Temporary_Directory& operator=(Temporary_Directory&&) = delete;
 };
 
 void write_file(const fs::path& path, const std::string& text)
@@ -78,11 +80,11 @@ std::string read_file(const fs::path& path)
 
 Run_Result run_paracl(const std::string& file_name, const std::string& input)
 {
-    const Temporary_Directory directory;
-    const auto program = fs::path(PARACL_E2E_DIR) / file_name;
+    const Temporary_Directory directory; //имя новой директории
+    const auto program = fs::path(PARACL_E2E_DIR) / file_name; //имя пути к коду
 
-    write_file(directory.path / "program_path", program.generic_string());
-    write_file(directory.path / "stdin", input);
+    write_file(directory.path / "program_path", program.generic_string()); //внутри временной директории создали папку с путем к коду
+    write_file(directory.path / "stdin", input); //аналогично для вывода
     write_file(directory.path / "run.cmake", R"cmake(
             file(READ program_path program)
             execute_process(

@@ -5,8 +5,7 @@
 #include <stdexcept>
 #include <utility>
 
-Interpreter::Interpreter(std::string file_name)
-    : file_name(std::move(file_name)), input(std::cin), output(std::cout)
+Interpreter::Interpreter(std::string file_name): file_name(std::move(file_name)), input(std::cin), output(std::cout)
 {
 }
 
@@ -18,190 +17,196 @@ void Interpreter::error(const Source_Location& location, const std::string& mess
 
 void Interpreter::run_code(const Node* program)
 {
-    if (program->node_type == Node_Type::Assignment)
-    {
-        const Assignment_Stmt* assignment = static_cast<const Assignment_Stmt*>(program);
-        assign_variable((assignment->target)->name, evaluate((assignment->expression).get()));
-        return;
-    }
-
-    if (program->node_type == Node_Type::Block)
-    {
-        const Block_Stmt* block = static_cast<const Block_Stmt*>(program);
-        scopes.emplace_back();
-        try
-        {
-            std::size_t size_stat = block->statements.size();
-            for (std::size_t i = 0; i < size_stat; i++)
-            {
-                Node* block_node = block->statements.at(i).get();
-                run_code(block_node);
-            }
-        }
-        catch (...)
-        {
-            scopes.pop_back();
-            throw;
-        }
-        scopes.pop_back();
-
-        return;
-    }
-
-    if (program->node_type == Node_Type::Print)
-    {
-        const Print_Stmt* print = static_cast<const Print_Stmt*>(program);
-        output << evaluate((print->expression).get()) << "\n";
-        return;
-    }
-
-    if (program->node_type == Node_Type::If)
-    {
-        const If_Stmt* conditional = static_cast<const If_Stmt*>(program);
-        if (condition(conditional->condition.get()))
-        {
-            run_code(conditional->body.get());
-        }
-        else if (conditional->alternative)
-        {
-            run_code(conditional->alternative.get());
-        }
-        return;
-    }
-
-    if (program->node_type == Node_Type::While)
-    {
-        const While_Stmt* loop = static_cast<const While_Stmt*>(program);
-
-        while (condition(loop->condition.get()))
-        {
-            run_code(loop->body.get());
-        }
-        return;
-    }
-    return;
+    program->accept(*this);
 }
 
-std::int64_t Interpreter::evaluate(const Expr* node)
+std::int64_t Interpreter::evaluate(const Expr& node)
 {
-    if (node->node_type == Node_Type::Binary)
+    node.accept(*this);
+    return result_value;
+}
+
+bool Interpreter::condition(const Expr& expression)
+{
+    return evaluate(expression) != 0;
+}
+
+void Interpreter::visit(const Integer_Expr& node)
+{
+    result_value = node.value;
+}
+
+void Interpreter::visit(const Variable_Expr& node)
+{
+    result_value = read_variable(node);
+}
+
+void Interpreter::visit(const Input_Expr& node)
+{
+    if (!(input >> result_value))
     {
-        const Binary_Expr* binary = static_cast<const Binary_Expr*>(node);
+        error(node.location, "ошибка ввода целого числа");
+    }
+}
 
-        if (binary->operation == Token_Type::Assign)
+void Interpreter::visit(const Unary_Expr& node)
+{
+    const auto operand = evaluate(*node.operand);
+    switch (node.operation)
+    {
+        case Token_Type::LogicNo:
+            result_value = (operand == 0);
+            return;
+        case Token_Type::Plus:
+            result_value = operand;
+            return;
+        case Token_Type::Minus:
+            if (operand == std::numeric_limits<std::int64_t>::min())
+            {
+                error(node.location, "переполнение int64_t при смене знака");
+            }
+            result_value = -operand;
+            return;
+        default:
+            error(node.location, "несуществующая унарная операция");
+    }
+}
+
+void Interpreter::visit(const Binary_Expr& node)
+{
+    if (node.operation == Token_Type::Assign)
+    {
+        const auto& target = dynamic_cast<const Variable_Expr&>(*node.left);
+        const auto value = evaluate(*node.right);
+        assign_variable(target.name, value);
+        result_value = value;
+        return;
+    }
+
+    const auto left = evaluate(*node.left);
+    if (node.operation == Token_Type::LogicAnd)
+    {
+        result_value = (left != 0) && condition(*node.right);
+        return;
+    }
+    if (node.operation == Token_Type::LogicOr)
+    {
+        result_value = (left != 0) || condition(*node.right);
+        return;
+    }
+
+    const auto right = evaluate(*node.right);
+    constexpr auto minimum = std::numeric_limits<std::int64_t>::min();
+    constexpr auto maximum = std::numeric_limits<std::int64_t>::max();
+
+    switch (node.operation)
+    {
+        case Token_Type::Plus:
+            if ((right > 0 && left > maximum - right) || (right < 0 && left < minimum - right))
+            {
+                error(node.location, "переполнение int64_t при сложении");
+            }
+            result_value = left + right;
+            return;
+        case Token_Type::Minus:
+            if ((right > 0 && left < minimum + right) || (right < 0 && left > maximum + right))
+            {
+                error(node.location, "переполнение int64_t при вычитании");
+            }
+            result_value = left - right;
+            return;
+        case Token_Type::Multiplic:
+            if ((left > 0 && right > 0 && left > maximum / right) ||
+                (left > 0 && right < 0 && right < minimum / left) ||
+                (left < 0 && right > 0 && left < minimum / right) ||
+                (left < 0 && right < 0 && left < maximum / right))
+            {
+                error(node.location, "переполнение int64_t при умножении");
+            }
+            result_value = left * right;
+            return;
+        case Token_Type::Division:
+        case Token_Type::Percent:
+            if (right == 0)
+            {
+                error(node.location, "деление на ноль");
+            }
+            if (left == minimum && right == -1)
+            {
+                error(node.location, "переполнение int64_t при делении или вычислении остатка");
+            }
+            result_value = (node.operation == Token_Type::Division) ? left / right : left % right;
+            return;
+        case Token_Type::Less:
+            result_value = left < right;
+            return;
+        case Token_Type::LessEqual:
+            result_value = left <= right;
+            return;
+        case Token_Type::Greater:
+            result_value = left > right;
+            return;
+        case Token_Type::GreaterEqual:
+            result_value = left >= right;
+            return;
+        case Token_Type::Equal:
+            result_value = left == right;
+            return;
+        case Token_Type::NotEqual:
+            result_value = left != right;
+            return;
+        default:
+            error(node.location, "несуществующая бинарная операция");
+    }
+}
+
+void Interpreter::visit(const Assignment_Stmt& node)
+{
+    const auto value = evaluate(*node.expression);
+    assign_variable(node.target->name, value);
+}
+
+void Interpreter::visit(const Print_Stmt& node)
+{
+    output << evaluate(*node.expression) << '\n';
+}
+
+void Interpreter::visit(const Block_Stmt& node)
+{
+    scopes.emplace_back();
+    try
+    {
+        for (const auto& statement : node.statements)
         {
-            const auto& target = dynamic_cast<const Variable_Expr&>(*binary->left);
-            const std::int64_t value = evaluate(binary->right.get());
-
-            assign_variable(target.name, value);
-
-            return value;
-        }
-
-        std::int64_t left = evaluate(binary->left.get());
-        if (binary->operation == Token_Type::LogicAnd)
-        {
-            return left != 0 && condition(binary->right.get());
-        }
-        if (binary->operation == Token_Type::LogicOr)
-        {
-            return left != 0 || condition(binary->right.get());
-        }
-
-        std::int64_t right = evaluate(binary->right.get());
-
-        constexpr auto minimum = std::numeric_limits<std::int64_t>::min();
-        constexpr auto maximum = std::numeric_limits<std::int64_t>::max();
-
-        switch (binary->operation)
-        {
-            case Token_Type::Plus:
-                if ((right > 0 && left > maximum - right) || (right < 0 && left < minimum - right))
-                {
-                    error(binary->location, "переполнение int64_t при сложении");
-                }
-                return left + right;
-            case Token_Type::Minus:
-                if ((right > 0 && left < minimum + right) || (right < 0 && left > maximum + right))
-                {
-                    error(binary->location, "переполнение int64_t при вычитании");
-                }
-                return left - right;
-            case Token_Type::Multiplic:
-                if ((left > 0 && right > 0 && left > maximum / right) ||
-                    (left > 0 && right < 0 && right < minimum / left) ||
-                    (left < 0 && right > 0 && left < minimum / right) ||
-                    (left < 0 && right < 0 && left < maximum / right))
-                {
-                    error(binary->location, "переполнение int64_t при умножении");
-                }
-                return left * right;
-            case Token_Type::Division:
-            case Token_Type::Percent:
-                if (right == 0)
-                {
-                    error(binary->location, "деление на ноль");
-                }
-                if (left == minimum && right == -1)
-                {
-                    error(binary->location, "переполнение int64_t при делении или вычислении остатка");
-                }
-                return (binary->operation == Token_Type::Division) ? left / right : left % right;
-            case Token_Type::Less:
-                return left < right;
-            case Token_Type::LessEqual:
-                return left <= right;
-            case Token_Type::Greater:
-                return left > right;
-            case Token_Type::GreaterEqual:
-                return left >= right;
-            case Token_Type::Equal:
-                return left == right;
-            case Token_Type::NotEqual:
-                return left != right;
-            default:
-                error(binary->location, "несуществующая бинарная операция");
+            statement->accept(*this);
         }
     }
-    if (node->node_type == Node_Type::Unary)
+    catch (...)
     {
-        const Unary_Expr* unar = static_cast<const Unary_Expr*>(node);
-        std::int64_t left = evaluate(unar->operand.get());
+        scopes.pop_back();
+        throw;
+    }
+    scopes.pop_back();
+}
 
-        switch (unar->operation)
-        {
-            case Token_Type::LogicNo:
-                return (left == 0) ? 1 : 0;
-            case Token_Type::Plus:
-                return left;
-            case Token_Type::Minus:
-                if (left == std::numeric_limits<std::int64_t>::min())
-                {
-                    error(unar->location, "переполнение int64_t при смене знака");
-                }
-                return -left;
-            default:
-                error(unar->location, "несуществующая унарная операция");
-        }
-    }
-    if (node->node_type == Node_Type::Variable)
+void Interpreter::visit(const If_Stmt& node)
+{
+    if (condition(*node.condition))
     {
-        return read_variable(static_cast<const Variable_Expr&>(*node));
+        node.body->accept(*this);
     }
-    if (node->node_type == Node_Type::Integer)
+    else if (node.alternative)
     {
-        return static_cast<const Integer_Expr*>(node)->value;
+        node.alternative->accept(*this);
     }
-    if (node->node_type == Node_Type::Input)
+}
+
+void Interpreter::visit(const While_Stmt& node)
+{
+    while (condition(*node.condition))
     {
-        std::int64_t value;
-        if (!(input >> value))
-        {
-            error(node->location, "ошибка ввода целого числа");
-        }
-        return value;
+        node.body->accept(*this);
     }
-    error(node->location, "ожидалось выражение");
 }
 
 void Interpreter::assign_variable(const std::string& name, std::int64_t value)
@@ -233,9 +238,4 @@ std::int64_t Interpreter::read_variable(const Variable_Expr& variable) const
     }
 
     error(variable.location, "Переменная '" + variable.name + "' не объявлена");
-}
-
-bool Interpreter::condition(const Expr* expression)
-{
-    return evaluate(expression) != 0;
 }

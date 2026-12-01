@@ -3,7 +3,6 @@
 #include <limits>
 #include <sstream>
 
-#include "graphviz.hpp"
 #include "test_program.hpp"
 
 namespace

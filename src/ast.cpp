@@ -1,6 +1,6 @@
 #include "ast.hpp"
 
-#include "graphviz.hpp"
+#include "ast_visitor.hpp"
 #include <utility>
 
 Node::Node(Source_Location location, Node_Type node_type)
@@ -8,57 +8,14 @@ Node::Node(Source_Location location, Node_Type node_type)
 {
 }
 
-namespace
-{
-const char* operator_name(Token_Type operation)
-{
-    switch (operation)
-    {
-        case Token_Type::Plus:
-            return "+";
-        case Token_Type::Minus:
-            return "-";
-        case Token_Type::Multiplic:
-            return "*";
-        case Token_Type::Division:
-            return "/";
-        case Token_Type::Percent:
-            return "%";
-        case Token_Type::Less:
-            return "<";
-        case Token_Type::LessEqual:
-            return "<=";
-        case Token_Type::Greater:
-            return ">";
-        case Token_Type::GreaterEqual:
-            return ">=";
-        case Token_Type::Equal:
-            return "==";
-        case Token_Type::NotEqual:
-            return "!=";
-        case Token_Type::LogicNo:
-            return "!";
-        case Token_Type::LogicAnd:
-            return "&&";
-        case Token_Type::LogicOr:
-            return "||";
-        case Token_Type::Assign:
-            return "=";
-        default:
-            return "unknown";
-    }
-}
-} // namespace
-
 Integer_Expr::Integer_Expr(Source_Location location, std::int64_t value)
     : Expr(location, Node_Type::Integer), value(value)
 {
 }
 
-std::size_t Integer_Expr::write_graphviz(Graphviz_Writer& writer) const
+void Integer_Expr::accept(AST_Visitor& visitor) const
 {
-    const auto id = writer.add_node("Integer_Expr\n" + std::to_string(value));
-    return id;
+    visitor.visit(*this);
 }
 
 Variable_Expr::Variable_Expr(Source_Location location, std::string name)
@@ -66,10 +23,9 @@ Variable_Expr::Variable_Expr(Source_Location location, std::string name)
 {
 }
 
-std::size_t Variable_Expr::write_graphviz(Graphviz_Writer& writer) const
+void Variable_Expr::accept(AST_Visitor& visitor) const
 {
-    const auto id = writer.add_node("Variable_Expr\n" + name);
-    return id;
+    visitor.visit(*this);
 }
 
 Input_Expr::Input_Expr(Source_Location location)
@@ -77,10 +33,9 @@ Input_Expr::Input_Expr(Source_Location location)
 {
 }
 
-std::size_t Input_Expr::write_graphviz(Graphviz_Writer& writer) const
+void Input_Expr::accept(AST_Visitor& visitor) const
 {
-    const auto id = writer.add_node("Input_Expr\n?");
-    return id;
+    visitor.visit(*this);
 }
 
 Unary_Expr::Unary_Expr(Source_Location location, Token_Type operation, std::unique_ptr<Expr> operand)
@@ -88,12 +43,9 @@ Unary_Expr::Unary_Expr(Source_Location location, Token_Type operation, std::uniq
 {
 }
 
-std::size_t Unary_Expr::write_graphviz(Graphviz_Writer& writer) const
+void Unary_Expr::accept(AST_Visitor& visitor) const
 {
-    const auto id = writer.add_node(std::string("Unary_Expr\n") + operator_name(operation));
-
-    writer.add_edge(id, operand->write_graphviz(writer));
-    return id;
+    visitor.visit(*this);
 }
 
 Binary_Expr::Binary_Expr(Source_Location location, Token_Type operation, std::unique_ptr<Expr> left, std::unique_ptr<Expr> right)
@@ -101,13 +53,9 @@ Binary_Expr::Binary_Expr(Source_Location location, Token_Type operation, std::un
 {
 }
 
-std::size_t Binary_Expr::write_graphviz(Graphviz_Writer& writer) const
+void Binary_Expr::accept(AST_Visitor& visitor) const
 {
-    const auto id = writer.add_node(std::string("Binary_Expr\n") + operator_name(operation));
-
-    writer.add_edge(id, left->write_graphviz(writer));
-    writer.add_edge(id, right->write_graphviz(writer));
-    return id;
+    visitor.visit(*this);
 }
 
 Assignment_Stmt::Assignment_Stmt(Source_Location location, std::unique_ptr<Variable_Expr> target, std::unique_ptr<Expr> expression)
@@ -115,13 +63,9 @@ Assignment_Stmt::Assignment_Stmt(Source_Location location, std::unique_ptr<Varia
 {
 }
 
-std::size_t Assignment_Stmt::write_graphviz(Graphviz_Writer& writer) const
+void Assignment_Stmt::accept(AST_Visitor& visitor) const
 {
-    const auto id = writer.add_node("Assignment_Stmt\n=");
-
-    writer.add_edge(id, target->write_graphviz(writer));
-    writer.add_edge(id, expression->write_graphviz(writer));
-    return id;
+    visitor.visit(*this);
 }
 
 Print_Stmt::Print_Stmt(Source_Location location, std::unique_ptr<Expr> expression)
@@ -129,12 +73,9 @@ Print_Stmt::Print_Stmt(Source_Location location, std::unique_ptr<Expr> expressio
 {
 }
 
-std::size_t Print_Stmt::write_graphviz(Graphviz_Writer& writer) const
+void Print_Stmt::accept(AST_Visitor& visitor) const
 {
-    const auto id = writer.add_node("Print_Stmt\nprint");
-
-    writer.add_edge(id, expression->write_graphviz(writer));
-    return id;
+    visitor.visit(*this);
 }
 
 Block_Stmt::Block_Stmt(Source_Location location)
@@ -142,15 +83,9 @@ Block_Stmt::Block_Stmt(Source_Location location)
 {
 }
 
-std::size_t Block_Stmt::write_graphviz(Graphviz_Writer& writer) const
+void Block_Stmt::accept(AST_Visitor& visitor) const
 {
-    const auto id = writer.add_node("Block_Stmt\n{}");
-
-    for (const auto& statement : statements)
-    {
-        writer.add_edge(id, statement->write_graphviz(writer));
-    }
-    return id;
+    visitor.visit(*this);
 }
 
 If_Stmt::If_Stmt(Source_Location location, std::unique_ptr<Expr> condition, std::unique_ptr<Stmt> body, std::unique_ptr<Stmt> alternative)
@@ -158,17 +93,9 @@ If_Stmt::If_Stmt(Source_Location location, std::unique_ptr<Expr> condition, std:
 {
 }
 
-std::size_t If_Stmt::write_graphviz(Graphviz_Writer& writer) const
+void If_Stmt::accept(AST_Visitor& visitor) const
 {
-    const auto id = writer.add_node("If_Stmt\nif");
-
-    writer.add_edge(id, condition->write_graphviz(writer));
-    writer.add_edge(id, body->write_graphviz(writer));
-    if (alternative)
-    {
-        writer.add_edge(id, alternative->write_graphviz(writer));
-    }
-    return id;
+    visitor.visit(*this);
 }
 
 While_Stmt::While_Stmt(Source_Location location, std::unique_ptr<Expr> condition, std::unique_ptr<Block_Stmt> body)
@@ -176,11 +103,7 @@ While_Stmt::While_Stmt(Source_Location location, std::unique_ptr<Expr> condition
 {
 }
 
-std::size_t While_Stmt::write_graphviz(Graphviz_Writer& writer) const
+void While_Stmt::accept(AST_Visitor& visitor) const
 {
-    const auto id = writer.add_node("While_Stmt\nwhile");
-
-    writer.add_edge(id, condition->write_graphviz(writer));
-    writer.add_edge(id, body->write_graphviz(writer));
-    return id;
+    visitor.visit(*this);
 }
