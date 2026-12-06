@@ -222,3 +222,25 @@ TEST(E2E, InvalidInputLocation)
 {
     expect_error("assignment_input.pcl", "7 abc", "7\n7\n", "3:7: ошибка: ошибка ввода целого числа");
 }
+
+TEST(E2E, LogicalAndSkipsDivisionAndInput)
+{
+    expect_success(run_paracl("logical_division.pcl", "0 73"), "0\n73\n");
+}
+
+TEST(E2E, LogicalAndEvaluatesDivisionOnTrue)
+{
+    expect_error("logical_division.pcl", "1 0", "", "1:16: ошибка: деление на ноль");
+}
+
+TEST(E2E, SignedBinaryOperators)
+{
+    expect_success(run_paracl("binary_operators.pcl", "-7 3"), "1\n1\n0\n0\n0\n1\n-4\n-10\n-21\n-2\n-1\n");
+    expect_success(run_paracl("binary_operators.pcl", "-2 -2"), "0\n1\n0\n1\n1\n0\n-4\n0\n4\n1\n0\n");
+}
+
+TEST(E2E, BinaryAdditionOverflowAtRuntime)
+{
+    expect_error("binary_operators.pcl", "9223372036854775807 1", "0\n0\n1\n1\n0\n1\n",
+                 "9:9: ошибка: переполнение int64_t при сложении");
+}

@@ -11,6 +11,7 @@
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Function.h>
 #include <llvm/IR/IRBuilder.h>
+#include <llvm/IR/Intrinsics.h>
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
 #include <llvm/IR/Verifier.h>
@@ -25,13 +26,21 @@ class LLVM_Visitor : public AST_Visitor
     private:
         llvm::LLVMContext context;
         llvm::Module module;
-        llvm::IRBuilder<> builer;
+        llvm::IRBuilder<> builder;
 
-        std::vector<std::unordered_map<std::string, llvm::AllocaInst*> scopes;
+        std::vector<std::unordered_map<std::string, llvm::AllocaInst*>> scopes;
         llvm::Value* result_value = nullptr;
 
+        llvm::AllocaInst* find_variable(const std::string& name) const;
+        void assign_variable(const std::string& name, llvm::Value* value);
+        void simplification_logical_operation(const Binary_Expr& node, llvm::Value* left);
+        void error_report_if(llvm::Value* flag, const Source_Location& location, const std::string& message);
+        llvm::Value* check(llvm::Intrinsic::ID operation, llvm::Value* left, llvm::Value* right,
+                           const Source_Location& location, const std::string& message);
+        void error(const Source_Location& location, const std::string& message) const;
+
     public:
-        explicit LLVM_Visitor();
+        explicit LLVM_Visitor(const std::string& file_name = "<input>");
 
         void visit(const Integer_Expr& node) override;
         void visit(const Variable_Expr& node) override;
