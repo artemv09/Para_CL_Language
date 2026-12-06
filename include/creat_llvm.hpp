@@ -59,7 +59,7 @@ class LLVM_Visitor : public AST_Visitor
         LLVM_Visitor(LLVM_Visitor&&) = delete;
         LLVM_Visitor& operator=(LLVM_Visitor&&) = delete;
 
-        bool creat_llvm(const Node* program);
+        bool creat_llvm(Node* program);
 };
 
 #endif

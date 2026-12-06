@@ -198,17 +198,17 @@ void Graphviz_Visitor::visit(const While_Stmt& node)
     result_id = id;
 }
 
-void write_dot(const Node& root, std::ostream& output)
+void write_dot(const Node* root, std::ostream& output)
 {
     Graphviz_Writer writer(output);
     Graphviz_Visitor visitor(writer);
 
     writer.begin_graph();
-    root.accept(visitor);
+    root->accept(visitor);
     writer.end_graph();
 }
 
-std::filesystem::path dump_graphviz(const Node& root, const std::filesystem::path& source)
+std::filesystem::path dump_graphviz(const Node* root, const std::filesystem::path& source)
 {
     const std::filesystem::path directory = "graphviz";
     std::filesystem::create_directories(directory);

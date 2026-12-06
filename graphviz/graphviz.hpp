@@ -48,7 +48,7 @@ class Graphviz_Visitor : public AST_Visitor
         void visit(const While_Stmt& node) override;
 };
 
-void write_dot(const Node& root, std::ostream& output);
-std::filesystem::path dump_graphviz(const Node& root, const std::filesystem::path& source);
+void write_dot(const Node* root, std::ostream& output);
+std::filesystem::path dump_graphviz(const Node* root, const std::filesystem::path& source);
 
 #endif

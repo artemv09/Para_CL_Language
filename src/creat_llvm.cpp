@@ -10,7 +10,7 @@ LLVM_Visitor::LLVM_Visitor(const std::string& file_name): module("paracl", conte
     module.setSourceFileName(file_name);
 }
 
-bool LLVM_Visitor::creat_llvm(const Node* program)
+bool LLVM_Visitor::creat_llvm(Node* program)
 {
     builder.ClearInsertionPoint();
     result_value = nullptr;
@@ -18,12 +18,21 @@ bool LLVM_Visitor::creat_llvm(const Node* program)
     {
         previous->eraseFromParent();
     }
+
     auto* type = llvm::FunctionType::get(builder.getInt32Ty(), false);
     auto* function = llvm::Function::Create(type, llvm::Function::ExternalLinkage, "main", module);
     builder.SetInsertPoint(llvm::BasicBlock::Create(context, "entry", function));
+
     program->accept(*this);
+
     builder.CreateRet(builder.getInt32(0));
-    return !llvm::verifyModule(module, &llvm::errs());
+    if (llvm::verifyModule(module, &llvm::errs()))
+    {
+        return false;
+    }
+
+    module.print(llvm::outs(), nullptr);
+    return true;
 }
 
 void LLVM_Visitor::visit(const Integer_Expr& node)
@@ -67,7 +76,7 @@ void LLVM_Visitor::visit(const Unary_Expr& node)
         }
         case Token_Type::Minus:
         {
-            llvm::Value* equal_min = builder.CreateICmpEQ(result_value, builder.getInt64(std::numeric_limits<std::int64_t>::max()), "equal_min");
+            llvm::Value* equal_min = builder.CreateICmpEQ(result_value, builder.getInt64(std::numeric_limits<std::int64_t>::min()), "equal_min");
             error_report_if(equal_min, node.location, "Значение равно максимуму int64_t");;
             result_value = builder.CreateNeg(result_value, "neg");
             return;
