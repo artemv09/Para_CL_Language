@@ -212,12 +212,14 @@ std::filesystem::path dump_graphviz(const Node& root, const std::filesystem::pat
 {
     const std::filesystem::path directory = "graphviz";
     std::filesystem::create_directories(directory);
-    const auto path = directory / (source.filename().string() + ".dot");
-    std::ofstream file(path);
+    const auto name = (source.extension() == ".pcl") ? source.stem() : source.filename();
+    auto dot_path = directory / name;
+    dot_path += ".dot";
+    std::ofstream file(dot_path);
 
     if (!file)
     {
-        throw std::runtime_error("Не удалось открыть " + path.string());
+        throw std::runtime_error("Не удалось открыть " + dot_path.string());
     }
 
     write_dot(root, file);
@@ -225,7 +227,7 @@ std::filesystem::path dump_graphviz(const Node& root, const std::filesystem::pat
 
     if (!file)
     {
-        throw std::runtime_error("Не удалось сохранить " + path.string());
+        throw std::runtime_error("Не удалось сохранить " + dot_path.string());
     }
-    return path;
+    return dot_path;
 }
