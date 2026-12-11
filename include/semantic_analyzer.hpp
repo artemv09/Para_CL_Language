@@ -14,14 +14,14 @@ class Segmantic_Analiz : public AST_Visitor
     private:
         std::string file_name;
         std::vector<std::unordered_set<std::string>> scopes;
+        bool can_declare_variables = true;
 
         bool checking_presence_advance(const std::string& name) const;
-        void declare_if_unknown(const std::string& name);
+        void declare_if_unknown(const std::string& name, const Source_Location& location);
         void error_undeclared(const std::string& name, const Source_Location& location) const;
 
     public:
-        Segmantic_Analiz(std::string file_name)
-            : file_name(std::move(file_name))
+        Segmantic_Analiz(std::string file_name): file_name(std::move(file_name))
         {
         }
 

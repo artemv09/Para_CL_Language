@@ -34,18 +34,35 @@ void Segmantic_Analiz::visit(const Binary_Expr& node)
     {
         node.right->accept(*this);
         const auto& target = dynamic_cast<const Variable_Expr&>(*node.left);
-        declare_if_unknown(target.name);
+        declare_if_unknown(target.name, target.location);
         return;
     }
 
     node.left->accept(*this);
-    node.right->accept(*this);
+    if (node.operation != Token_Type::LogicAnd && node.operation != Token_Type::LogicOr)
+    {
+        node.right->accept(*this);
+        return;
+    }
+
+    const bool previous = can_declare_variables;
+    can_declare_variables = false;
+    try
+    {
+        node.right->accept(*this);
+    }
+    catch (...)
+    {
+        can_declare_variables = previous;
+        throw;
+    }
+    can_declare_variables = previous;
 }
 
 void Segmantic_Analiz::visit(const Assignment_Stmt& node)
 {
     node.expression->accept(*this);
-    declare_if_unknown(node.target->name);
+    declare_if_unknown(node.target->name, node.target->location);
 }
 
 void Segmantic_Analiz::visit(const Print_Stmt& node)
@@ -87,12 +104,19 @@ void Segmantic_Analiz::visit(const While_Stmt& node)
     node.body->accept(*this);
 }
 
-void Segmantic_Analiz::declare_if_unknown(const std::string& name)
+void Segmantic_Analiz::declare_if_unknown(const std::string& name, const Source_Location& location)
 {
-    if (!checking_presence_advance(name))
+    if (checking_presence_advance(name))
     {
-        scopes.back().insert(name);
+        return;
     }
+
+    if (!can_declare_variables)
+    {
+        error_undeclared(name, location);
+    }
+
+    scopes.back().insert(name);
 }
 
 bool Segmantic_Analiz::checking_presence_advance(const std::string& name) const
