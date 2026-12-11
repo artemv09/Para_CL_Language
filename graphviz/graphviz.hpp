@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <iosfwd>
 #include <string>
+#include <cstdlib>
 
 class Node;
 
@@ -49,6 +50,7 @@ class Graphviz_Visitor : public AST_Visitor
 };
 
 void write_dot(const Node* root, std::ostream& output);
-std::filesystem::path dump_graphviz(const Node* root, const std::filesystem::path& source);
+void dump_graphviz(const Node* root, const std::filesystem::path& source);
+void run_graphviz_dot(const::std::filesystem::path& name);
 
 #endif

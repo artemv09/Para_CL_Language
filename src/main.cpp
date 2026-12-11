@@ -28,11 +28,11 @@ int main(int argc, char* argv[])
 
         dump_graphviz(program.get(), file_name);
 
-        Interpreter interpreter(file_name);
-        interpreter.run_code(program.get());
+        //Interpreter interpreter(file_name);
+        //interpreter.run_code(program.get());
 
         LLVM_Visitor llvm_vizor(file_name);
-        //llvm_vizor.creat_llvm(program.get());
+        llvm_vizor.creat_llvm(program.get());
 
         return 0;
     }

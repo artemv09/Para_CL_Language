@@ -1,16 +1,37 @@
 #include "creat_llvm.hpp"
 
+#include <filesystem>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
 #include <utility>
+#include <cstdlib>
 
-LLVM_Visitor::LLVM_Visitor(const std::string& file_name): module("paracl", context), builder(context)
+namespace
 {
+std::string make_ir_path(const std::string& file_name)
+{
+    auto name = std::filesystem::path(file_name).filename();
+    name.replace_extension(".ll");
+    return (std::filesystem::path("build") / name).string();
+}
+} // namespace
+
+LLVM_Visitor::LLVM_Visitor(const std::string& file_name): 
+    file_name(file_name),
+    ir_file(make_ir_path(file_name), file_error, llvm::sys::fs::OF_None),
+    module("paracl", context), builder(context)
+{
+    if (file_error)
+    {
+        throw std::system_error(file_error, ir_file.getFilename().str());
+    }
+
     module.setSourceFileName(file_name);
+    module.setTargetTriple("x86_64-pc-linux-gnu");
 }
 
-bool LLVM_Visitor::creat_llvm(Node* program)
+bool LLVM_Visitor::creat_llvm(const Node* program)
 {
     builder.ClearInsertionPoint();
     result_value = nullptr;
@@ -22,7 +43,6 @@ bool LLVM_Visitor::creat_llvm(Node* program)
     auto* type = llvm::FunctionType::get(builder.getInt32Ty(), false);
     auto* function = llvm::Function::Create(type, llvm::Function::ExternalLinkage, "main", module);
     builder.SetInsertPoint(llvm::BasicBlock::Create(context, "entry", function));
-
     program->accept(*this);
 
     builder.CreateRet(builder.getInt32(0));
@@ -31,8 +51,27 @@ bool LLVM_Visitor::creat_llvm(Node* program)
         return false;
     }
 
-    module.print(llvm::outs(), nullptr);
+    auto& output = ir_file.os();
+    module.print(output, nullptr);
+    output.close();
+
+    ir_file.keep();
+
+    create_exe();
+
     return true;
+}
+
+void LLVM_Visitor::create_exe()
+{
+    auto name = (std::filesystem::path(file_name).filename()).stem().string();
+    std::string command = "clang++-18 " + ir_file.getFilename().str() + " build/libparacl_runtime.a -o ./" + name;
+    int resulte = std::system(command.c_str());
+
+    if(resulte == -1)
+    {
+        throw std::runtime_error("Не удалось создать испоняемый файл из " + file_name);
+    }
 }
 
 void LLVM_Visitor::visit(const Integer_Expr& node)

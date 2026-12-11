@@ -208,7 +208,7 @@ void write_dot(const Node* root, std::ostream& output)
     writer.end_graph();
 }
 
-std::filesystem::path dump_graphviz(const Node* root, const std::filesystem::path& source)
+void dump_graphviz(const Node* root, const std::filesystem::path& source)
 {
     const std::filesystem::path directory = "graphviz";
     std::filesystem::create_directories(directory);
@@ -225,9 +225,25 @@ std::filesystem::path dump_graphviz(const Node* root, const std::filesystem::pat
     write_dot(root, file);
     file.close();
 
+    run_graphviz_dot(dot_path);
+
     if (!file)
     {
         throw std::runtime_error("Не удалось сохранить " + dot_path.string());
     }
-    return dot_path;
+
+    return;
+}
+
+void run_graphviz_dot(const::std::filesystem::path& name)
+{
+    auto imagePath = name;
+    imagePath.replace_extension(".svg");
+    std::string command = "dot -Tsvg \"" + name.string() + "\" -o \"" + imagePath.string() + "\"";
+    int resulte = std::system(command.c_str());
+
+    if(resulte == -1)
+    {
+        throw std::runtime_error("Не удалось создать картинку графа из файла" + name.string());
+    }
 }
