@@ -235,6 +235,19 @@ TEST(ParserTest, IfWithoutElseHasNoAlternative)
     EXPECT_EQ(branch.alternative, nullptr);
 }
 
+TEST(ParserTest, ParsesAssignmentInIfCondition)
+{
+    for (const auto* source : {"if (x = ?) {}", "if ((x = ?)) {}"})
+    {
+        const auto program = parse_program(source);
+        const auto& branch = node_as<If_Stmt>(program->statements.at(0));
+        const auto& assignment = node_as<Binary_Expr>(branch.condition);
+        EXPECT_EQ(assignment.operation, Token_Type::Assign);
+        EXPECT_EQ(node_as<Variable_Expr>(assignment.left).name, "x");
+        EXPECT_EQ(assignment.right->node_type, Node_Type::Input);
+    }
+}
+
 TEST(ParserTest, ParsesElseIfChain)
 {
     for (const std::string ending : {"", "else{}"})
@@ -355,6 +368,7 @@ TEST(ParserTest, RejectsInvalidStatementForms)
 {
     expect_parse_error("else {}", test_file_name() + ":1:1: ошибка: 'else' без соответствующего 'if'");
     expect_parse_error("print (a || b = 1);", "имя переменной слева от '='");
+    expect_parse_error("if (x + 1 = 3) {}", "имя переменной слева от '='");
     for (const auto* source : {"a=b=1;", "x+1;", "}"})
     {
         SCOPED_TRACE(source);

@@ -92,10 +92,12 @@ void LLVM_Visitor::visit(const Variable_Expr& node)
 
 void LLVM_Visitor::visit(const Input_Expr& node) 
 {
-    auto* type_func = llvm::FunctionType::get(builder.getInt64Ty(), false);
+    const Diagnostic diagnostic{node.location, "ошибка ввода целого числа"};
+    auto* message = builder.CreateGlobalStringPtr(diagnostic.format(module.getSourceFileName()));
+    auto* type_func = llvm::FunctionType::get(builder.getInt64Ty(), {builder.getPtrTy()}, false);
     auto func = module.getOrInsertFunction("read_value_consol", type_func);
 
-    result_value = builder.CreateCall(func, {}, "input");
+    result_value = builder.CreateCall(func, {message}, "input");
 }
 
 void LLVM_Visitor::visit(const Unary_Expr& node)
@@ -116,7 +118,7 @@ void LLVM_Visitor::visit(const Unary_Expr& node)
         case Token_Type::Minus:
         {
             llvm::Value* equal_min = builder.CreateICmpEQ(result_value, builder.getInt64(std::numeric_limits<std::int64_t>::min()), "equal_min");
-            error_report_if(equal_min, node.location, "Значение равно максимуму int64_t");;
+            error_report_if(equal_min, node.location, "переполнение int64_t при смене знака");
             result_value = builder.CreateNeg(result_value, "neg");
             return;
         }
@@ -347,13 +349,10 @@ void LLVM_Visitor::error_report_if(llvm::Value* flag, const Source_Location& loc
     builder.SetInsertPoint(faild_block);
 
     const Diagnostic diagnostic{location, message};
-    const std::string text = diagnostic.format(module.getSourceFileName()) + '\n';
-    auto* error_text = builder.CreateGlobalStringPtr(text);
-
-    auto* type = llvm::FunctionType::get(builder.getInt64Ty(), {builder.getInt32Ty(), builder.getPtrTy(), builder.getInt64Ty()}, false);
-    auto write = module.getOrInsertFunction("write", type);
-
-    builder.CreateCall(write, {builder.getInt32(2), error_text, builder.getInt64(text.size())});
+    auto* error_text = builder.CreateGlobalStringPtr(diagnostic.format(module.getSourceFileName()));
+    auto* type = llvm::FunctionType::get(builder.getVoidTy(), {builder.getPtrTy()}, false);
+    auto report = module.getOrInsertFunction("report_runtime_error", type);
+    builder.CreateCall(report, {error_text});
 
     builder.CreateRet(builder.getInt32(1));
 

@@ -72,6 +72,7 @@ std::unique_ptr<Stmt> Parser::parse_statement()
 {
     switch (current_token->token_type)
     {
+        
         case Token_Type::Identifier:
             return parse_assignment();
         case Token_Type::Print:
@@ -103,6 +104,11 @@ std::unique_ptr<Block_Stmt> Parser::parse_block()
         if (check(Token_Type::EndFile))
         {
             error("'}'");
+        }
+        if(check(Token_Type::Semicolon))
+        {
+            advance();
+            continue;
         }
         block->statements.push_back(parse_statement());
     }
@@ -143,9 +149,7 @@ std::unique_ptr<Stmt> Parser::parse_if()
 
     expect(Token_Type::LeftParen, "'('");
 
-    auto condition = parse_expression();
-
-    expect(Token_Type::RightParen, "')'");
+    auto condition = parse_passignment_condition();
 
     auto body = parse_statement(); // change parse_block --> parse_statement
 
@@ -168,7 +172,7 @@ std::unique_ptr<Stmt> Parser::parse_while()
 
     expect(Token_Type::RightParen, "')'");
 
-    auto body = parse_block();
+    auto body = parse_statement();
 
     return std::make_unique<While_Stmt>(token.location, std::move(condition), std::move(body));
 }
@@ -320,24 +324,28 @@ std::unique_ptr<Expr> Parser::parse_primary()
     }
     if (match(Token_Type::LeftParen))
     {
-        auto left = parse_expression();
-
-        if (check(Token_Type::Assign))
-        {
-            if (left->node_type != Node_Type::Variable)
-            {
-                error("имя переменной слева от '='");
-            }
-
-            const auto operation = *current_token;
-            advance();
-            auto right = parse_expression();
-
-            left = std::make_unique<Binary_Expr>(operation.location, operation.token_type, std::move(left), std::move(right));
-        }
-
-        expect(Token_Type::RightParen, "')'");
-        return left;
+        return parse_passignment_condition();
     }
     error("выражение");
+}
+
+std::unique_ptr<Expr> Parser::parse_passignment_condition()
+{
+    auto left = parse_expression();
+
+    if (check(Token_Type::Assign))
+    {
+        if (left->node_type != Node_Type::Variable)
+        {
+            error("имя переменной слева от '='");
+        }
+
+        const auto operation = *current_token;
+        advance();
+        auto right = parse_expression();
+        left = std::make_unique<Binary_Expr>(operation.location, operation.token_type, std::move(left), std::move(right));
+    }
+
+    expect(Token_Type::RightParen, "')'");
+    return left;
 }

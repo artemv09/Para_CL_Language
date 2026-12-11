@@ -41,6 +41,7 @@ target_compile_features(paracl_runtime PRIVATE cxx_std_20)
 
 if(BUILD_RUN_PROGRAM)
     add_executable(paracl src/main.cpp)
+    add_dependencies(paracl paracl_runtime)
     target_link_libraries(paracl PRIVATE paracl_llvm)
 endif()
 

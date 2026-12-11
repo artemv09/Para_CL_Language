@@ -32,6 +32,7 @@ class Parser
         std::unique_ptr<Expr> parse_multiplicative();
         std::unique_ptr<Expr> parse_unary();
         std::unique_ptr<Expr> parse_primary();
+        std::unique_ptr<Expr> parse_passignment_condition();
 
     public:
         explicit Parser(Lexer& lexer, std::string file_name);

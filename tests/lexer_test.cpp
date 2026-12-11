@@ -6,6 +6,18 @@
 
 #include "lexer.hpp"
 
+TEST(LexerTest, DefaultConstructorProducesEndFile)
+{
+    Lexer lexer;
+    const auto token = lexer.next_token();
+
+    ASSERT_NE(token, nullptr);
+    EXPECT_EQ(token->token_type, Token_Type::EndFile);
+    EXPECT_EQ(token->location.line, 1);
+    EXPECT_EQ(token->location.column, 1);
+    EXPECT_EQ(token->location.offset, 0);
+}
+
 TEST(LexerTest, EmptySourceProducesEndFile)
 {
     {

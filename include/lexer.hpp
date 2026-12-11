@@ -11,7 +11,7 @@ class Lexer
     private:
         std::string file_name;
         std::string code_text;
-        std::string::iterator iterator_code;
+        std::string::iterator iterator_code = code_text.begin();
 
         Source_Location location;
 
@@ -26,8 +26,7 @@ class Lexer
 
         Lexer(const std::string& file_name)
             : file_name(file_name),
-              code_text(read_file(file_name)),
-              iterator_code(code_text.begin())
+              code_text(read_file(file_name))
         {
         }
 
