@@ -98,7 +98,7 @@ void If_Stmt::accept(AST_Visitor& visitor) const
     visitor.visit(*this);
 }
 
-While_Stmt::While_Stmt(Source_Location location, std::unique_ptr<Expr> condition, std::unique_ptr<Block_Stmt> body)
+While_Stmt::While_Stmt(Source_Location location, std::unique_ptr<Expr> condition, std::unique_ptr<Stmt> body)
     : Stmt(location, Node_Type::While), condition(std::move(condition)), body(std::move(body))
 {
 }

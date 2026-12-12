@@ -17,8 +17,9 @@ class Segmantic_Analiz : public AST_Visitor
         bool can_declare_variables = true;
 
         bool checking_presence_advance(const std::string& name) const;
+        void check_without_declarations(const Expr& expression);
         void declare_if_unknown(const std::string& name, const Source_Location& location);
-        void error_undeclared(const std::string& name, const Source_Location& location) const;
+        void error_undeclared(const std::string& name, const Source_Location& location, const std::string& message) const;
 
     public:
         Segmantic_Analiz(std::string file_name): file_name(std::move(file_name))

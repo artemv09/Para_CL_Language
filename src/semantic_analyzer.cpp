@@ -15,7 +15,7 @@ void Segmantic_Analiz::visit(const Variable_Expr& node)
 {
     if (!checking_presence_advance(node.name))
     {
-        error_undeclared(node.name, node.location);
+        error_undeclared(node.name, node.location, "' не объявлена");
     }
 }
 
@@ -45,11 +45,16 @@ void Segmantic_Analiz::visit(const Binary_Expr& node)
         return;
     }
 
+    check_without_declarations(*node.right);
+}
+
+void Segmantic_Analiz::check_without_declarations(const Expr& expression)
+{
     const bool previous = can_declare_variables;
     can_declare_variables = false;
     try
     {
-        node.right->accept(*this);
+        expression.accept(*this);
     }
     catch (...)
     {
@@ -92,9 +97,18 @@ void Segmantic_Analiz::visit(const If_Stmt& node)
 {
     node.condition->accept(*this);
     node.body->accept(*this);
-    if (node.alternative)
+    const Stmt* alternative = node.alternative.get();
+    
+    while (const auto* branch = dynamic_cast<const If_Stmt*>(alternative))
     {
-        node.alternative->accept(*this);
+        check_without_declarations(*branch->condition);
+        branch->body->accept(*this);
+        alternative = branch->alternative.get();
+    }
+
+    if (alternative)
+    {
+        alternative->accept(*this);
     }
 }
 
@@ -113,7 +127,7 @@ void Segmantic_Analiz::declare_if_unknown(const std::string& name, const Source_
 
     if (!can_declare_variables)
     {
-        error_undeclared(name, location);
+        error_undeclared(name, location, "' нельзя объявлена внутри condition");
     }
 
     scopes.back().insert(name);
@@ -132,9 +146,9 @@ bool Segmantic_Analiz::checking_presence_advance(const std::string& name) const
     return false;
 }
 
-void Segmantic_Analiz::error_undeclared(const std::string& name, const Source_Location& location) const
+void Segmantic_Analiz::error_undeclared(const std::string& name, const Source_Location& location, const std::string& message) const
 {
-    const Diagnostic diagnostic{location, "переменная '" + name + "' не объявлена"};
+    const Diagnostic diagnostic{location, "переменная '" + name + message};
 
     throw std::runtime_error(diagnostic.format(file_name));
 }

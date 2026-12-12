@@ -148,9 +148,9 @@ class While_Stmt : public Stmt
 {
     public:
         std::unique_ptr<Expr> condition;
-        std::unique_ptr<Block_Stmt> body;
+        std::unique_ptr<Stmt> body;
 
-        explicit While_Stmt(Source_Location location, std::unique_ptr<Expr> condition, std::unique_ptr<Block_Stmt> body);
+        explicit While_Stmt(Source_Location location, std::unique_ptr<Expr> condition, std::unique_ptr<Stmt> body);
         
         void accept(AST_Visitor& visitor) const override;
 };

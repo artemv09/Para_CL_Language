@@ -282,8 +282,9 @@ TEST(ParserTest, ParsesWhileConditionAndBody)
     EXPECT_EQ(node_as<Variable_Expr>(condition.left).name, "x");
     EXPECT_EQ(node_as<Integer_Expr>(condition.right).value, 0);
     ASSERT_NE(loop.body, nullptr);
-    ASSERT_EQ(loop.body->statements.size(), 1u);
-    const auto& assignment = node_as<Assignment_Stmt>(loop.body->statements.at(0));
+    const auto& body = node_as<Block_Stmt>(loop.body);
+    ASSERT_EQ(body.statements.size(), 1u);
+    const auto& assignment = node_as<Assignment_Stmt>(body.statements.at(0));
     EXPECT_EQ(node_as<Variable_Expr>(assignment.target).name, "x");
     const auto& difference = node_as<Binary_Expr>(assignment.expression);
     EXPECT_EQ(difference.operation, Token_Type::Minus);
@@ -314,7 +315,8 @@ TEST(ParserTest, NodeTagsMatchDynamicTypes)
     const auto& body = node_as<Block_Stmt>(branch.body);
     const auto& loop = node_as<While_Stmt>(body.statements.at(0));
     ASSERT_NE(loop.body, nullptr);
-    const auto& print = node_as<Print_Stmt>(loop.body->statements.at(0));
+    const auto& loop_body = node_as<Block_Stmt>(loop.body);
+    const auto& print = node_as<Print_Stmt>(loop_body.statements.at(0));
     const auto& difference = node_as<Binary_Expr>(print.expression);
 
     EXPECT_EQ(program->node_type, Node_Type::Block);
@@ -396,7 +398,10 @@ TEST(ParserTest, ParsesSingleStatementIfAndElseBodies)
     EXPECT_EQ(node_as<Integer_Expr>(assignment.expression).value, 3);
 }
 
-TEST(ParserTest, RequiresBracedWhileBody)
+TEST(ParserTest, ParsesSingleStatementWhileBody)
 {
-    expect_parse_error("while(1) print 2;", "'{', получен 'print'");
+    const auto program = parse_program("while(1) print 2;");
+    const auto& loop = node_as<While_Stmt>(program->statements.at(0));
+    const auto& print = node_as<Print_Stmt>(loop.body);
+    EXPECT_EQ(node_as<Integer_Expr>(print.expression).value, 2);
 }
