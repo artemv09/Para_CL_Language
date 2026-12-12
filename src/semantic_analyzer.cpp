@@ -127,7 +127,7 @@ void Segmantic_Analiz::declare_if_unknown(const std::string& name, const Source_
 
     if (!can_declare_variables)
     {
-        error_undeclared(name, location, "' нельзя объявлена внутри condition");
+        error_undeclared(name, location, "' нельзя впервые присвоить значение в этом выражении");
     }
 
     scopes.back().insert(name);

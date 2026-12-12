@@ -153,11 +153,25 @@ std::unique_ptr<Stmt> Parser::parse_if()
 
     auto body = parse_statement(); // change parse_block --> parse_statement
 
+    if(body -> node_type != Node_Type::Block)
+    {
+        auto body_block = std::make_unique<Block_Stmt>(body->location);
+        body_block->statements.push_back(std::move(body));
+        body = std::move(body_block);
+    }
+
     std::unique_ptr<Stmt> alternative;
 
     if (match(Token_Type::Else))
     {
         alternative = parse_statement();
+
+        if (alternative->node_type != Node_Type::Block && alternative->node_type != Node_Type::If)
+        {
+            auto alternative_block = std::make_unique<Block_Stmt>(alternative->location);
+            alternative_block->statements.push_back(std::move(alternative));
+            alternative = std::move(alternative_block);
+        }
     }
     return std::make_unique<If_Stmt>(token.location, std::move(condition), std::move(body), std::move(alternative));
 }
@@ -173,6 +187,13 @@ std::unique_ptr<Stmt> Parser::parse_while()
     expect(Token_Type::RightParen, "')'");
 
     auto body = parse_statement();
+
+    if(body -> node_type != Node_Type::Block)
+    {
+        auto body_block = std::make_unique<Block_Stmt>(body->location);
+        body_block->statements.push_back(std::move(body));
+        body = std::move(body_block);
+    }
 
     return std::make_unique<While_Stmt>(token.location, std::move(condition), std::move(body));
 }

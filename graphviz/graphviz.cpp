@@ -242,8 +242,8 @@ void run_graphviz_dot(const::std::filesystem::path& name)
     std::string command = "dot -Tsvg \"" + name.string() + "\" -o \"" + imagePath.string() + "\"";
     int resulte = std::system(command.c_str());
 
-    if(resulte == -1)
+    if (resulte != 0)
     {
-        throw std::runtime_error("Не удалось создать картинку графа из файла" + name.string());
+        throw std::runtime_error("Не удалось создать картинку графа из файла " + name.string());
     }
 }

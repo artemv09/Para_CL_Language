@@ -31,7 +31,7 @@ LLVM_Visitor::LLVM_Visitor(const std::string& file_name):
     module.setTargetTriple("x86_64-pc-linux-gnu");
 }
 
-bool LLVM_Visitor::creat_llvm(const Node* program)
+void LLVM_Visitor::creat_llvm(const Node* program)
 {
     builder.ClearInsertionPoint();
     result_value = nullptr;
@@ -48,7 +48,7 @@ bool LLVM_Visitor::creat_llvm(const Node* program)
     builder.CreateRet(builder.getInt32(0));
     if (llvm::verifyModule(module, &llvm::errs()))
     {
-        return false;
+        throw std::runtime_error("LLVM-модуль не прошёл проверку");
     }
 
     auto& output = ir_file.os();
@@ -58,8 +58,6 @@ bool LLVM_Visitor::creat_llvm(const Node* program)
     ir_file.keep();
 
     create_exe();
-
-    return true;
 }
 
 void LLVM_Visitor::create_exe()
@@ -68,7 +66,7 @@ void LLVM_Visitor::create_exe()
     std::string command = "clang++-18 " + ir_file.getFilename().str() + " build/libparacl_runtime.a -o ./" + name;
     int resulte = std::system(command.c_str());
 
-    if(resulte == -1)
+    if(resulte != 0)
     {
         throw std::runtime_error("Не удалось создать испоняемый файл из " + file_name);
     }
