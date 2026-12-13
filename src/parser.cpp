@@ -182,9 +182,7 @@ std::unique_ptr<Stmt> Parser::parse_while()
 
     expect(Token_Type::LeftParen, "'('");
 
-    auto condition = parse_expression();
-
-    expect(Token_Type::RightParen, "')'");
+    auto condition = parse_passignment_condition();
 
     auto body = parse_statement();
 
