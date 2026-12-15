@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include <llvm/IR/Verifier.h>
+#include <llvm/TargetParser/Host.h>
 #include <llvm/Support/raw_ostream.h>
 
 LLVM_Visitor::LLVM_Visitor(const std::string& file_name): file_name(file_name), builder(context)
@@ -16,7 +17,7 @@ void LLVM_Visitor::generate(const Block_Stmt& program)
     builder.ClearInsertionPoint();
     module = std::make_unique<llvm::Module>("paracl", context);
     module->setSourceFileName(file_name);
-    module->setTargetTriple("x86_64-pc-linux-gnu");
+    module->setTargetTriple(llvm::Triple("x86_64-pc-linux-gnu"));
 
     auto* type = llvm::FunctionType::get(builder.getInt32Ty(), false);
     auto* function = llvm::Function::Create(type, llvm::Function::ExternalLinkage, "main", *module);
@@ -58,7 +59,7 @@ void LLVM_Visitor::visit(const Variable_Expr& node)
 void LLVM_Visitor::visit(const Input_Expr& node) 
 {
     const Diagnostic diagnostic{node.location, "ошибка ввода целого числа"};
-    auto* message = builder.CreateGlobalStringPtr(diagnostic.format(module->getSourceFileName()));
+    auto* message = builder.CreateGlobalString(diagnostic.format(module->getSourceFileName()));
     auto* type_func = llvm::FunctionType::get(builder.getInt64Ty(), {builder.getPtrTy()}, false);
     auto func = module->getOrInsertFunction("read_value_consol", type_func);
 
@@ -313,7 +314,7 @@ void LLVM_Visitor::error_report_if(llvm::Value* flag, const Source_Location& loc
     builder.SetInsertPoint(faild_block);
 
     const Diagnostic diagnostic{location, message};
-    auto* error_text = builder.CreateGlobalStringPtr(diagnostic.format(module->getSourceFileName()));
+    auto* error_text = builder.CreateGlobalString(diagnostic.format(module->getSourceFileName()));
     auto* type = llvm::FunctionType::get(builder.getVoidTy(), {builder.getPtrTy()}, false);
     auto report = module->getOrInsertFunction("report_runtime_error", type);
     builder.CreateCall(report, {error_text});

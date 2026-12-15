@@ -2,7 +2,7 @@
 #define LLVM_OUTPUT_HPP_
 
 #include <filesystem>
-
+#include <iostream>
 namespace llvm
 {
 class Module;

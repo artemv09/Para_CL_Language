@@ -1,6 +1,7 @@
 #include "parser.hpp"
 
 #include <charconv>
+#include <limits>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -305,6 +306,20 @@ std::unique_ptr<Expr> Parser::parse_unary()
         const auto operation = *current_token;
 
         advance();
+
+        if (operation.token_type == Token_Type::Minus && check(Token_Type::Integer))
+        {
+            constexpr auto min_magnitude = std::uint64_t{1} << 63;
+            const auto& digits = current_token->token_name;
+            const auto end = digits.data() + digits.size();
+            std::uint64_t magnitude = 0;
+            const auto result = std::from_chars(digits.data(), end, magnitude);
+            if (result.ec == std::errc{} && result.ptr == end && magnitude == min_magnitude)
+            {
+                advance();
+                return std::make_unique<Integer_Expr>(operation.location, std::numeric_limits<std::int64_t>::min());
+            }
+        }
 
         auto operand = parse_unary();
 

@@ -240,6 +240,7 @@ TEST(InterpreterTest, MultiplicationOverflow)
 
 TEST(InterpreterTest, NegationOverflow)
 {
+    expect_runtime_error("print --9223372036854775808;", test_file_name() + ":1:7: ошибка: переполнение int64_t при смене знака");
     expect_runtime_error("x=?; print -x;", test_file_name() + ":1:12: ошибка: переполнение int64_t при смене знака", minimum);
 }
 

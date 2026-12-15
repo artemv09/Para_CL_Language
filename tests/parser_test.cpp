@@ -332,6 +332,18 @@ TEST(ParserTest, NodeTagsMatchDynamicTypes)
     EXPECT_EQ(node_as<Integer_Expr>(difference.right).node_type, Node_Type::Integer);
 }
 
+TEST(ParserTest, AcceptsInt64Min)
+{
+    for (const auto* source : {"print -9223372036854775808;", "print -0009223372036854775808;"})
+    {
+        const auto program = parse_program(source);
+        const auto& print = node_as<Print_Stmt>(program->statements.at(0));
+        const auto& number = node_as<Integer_Expr>(print.expression);
+        EXPECT_EQ(number.value, std::numeric_limits<std::int64_t>::min());
+        expect_location(number, 1, 7, 6);
+    }
+}
+
 TEST(ParserTest, RejectsOutOfRangeInteger)
 {
     const std::string literals[] = {"9223372036854775808", "-9223372036854775809", std::string(100, '9')};

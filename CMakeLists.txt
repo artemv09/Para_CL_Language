@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16...3.24)
+cmake_minimum_required(VERSION 3.16)
 project(ParaCL LANGUAGES C CXX)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -6,7 +6,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(BUILD_RUN_PROGRAM "Build ParaCL executable" ON)
 include(CTest)
 
-find_package(LLVM 18.1 REQUIRED CONFIG)
+find_package(LLVM 23.1 REQUIRED CONFIG)
 
 add_library(paracl_core
     src/diagnostic.cpp
@@ -24,19 +24,18 @@ target_include_directories(paracl_core PUBLIC include graphviz)
 
 add_library(paracl_llvm
     src/creat_llvm.cpp
-    include/creat_llvm.hpp
     src/llvm_output.cpp
-    include/llvm_output.hpp
 )
+
 target_include_directories(paracl_llvm SYSTEM PUBLIC ${LLVM_INCLUDE_DIRS})
-separate_arguments(PARACL_LLVM_DEFINITIONS NATIVE_COMMAND "${LLVM_DEFINITIONS}")
-target_compile_definitions(paracl_llvm PUBLIC ${PARACL_LLVM_DEFINITIONS})
-target_link_libraries(paracl_llvm PUBLIC paracl_core)
-if(LLVM_LINK_LLVM_DYLIB)
-    target_link_libraries(paracl_llvm PUBLIC LLVM)
-else()
-    target_link_libraries(paracl_llvm PUBLIC LLVMCore LLVMSupport)
-endif()
+
+separate_arguments(LLVM_DEFINITIONS_LIST NATIVE_COMMAND "${LLVM_DEFINITIONS}")
+target_compile_definitions(paracl_llvm
+    PUBLIC ${LLVM_DEFINITIONS_LIST}
+    PRIVATE PARACL_CLANGXX="${LLVM_TOOLS_BINARY_DIR}/clang++"
+)
+
+target_link_libraries(paracl_llvm PUBLIC paracl_core LLVM)
 
 add_library(paracl_runtime STATIC src/runtime.cpp)
 target_compile_features(paracl_runtime PRIVATE cxx_std_20)
@@ -53,13 +52,13 @@ endif()
 
 include(FetchContent)
 
-set(BUILD_GMOCK OFF)
 if(MSVC)
     set(gtest_force_shared_crt ON)
 endif()
 
 FetchContent_Declare(googletest
-    URL https://codeload.github.com/google/googletest/tar.gz/refs/tags/v1.14.0
+    GIT_REPOSITORY git@github.com:google/googletest.git
+    GIT_TAG v1.18.0
 )
 FetchContent_MakeAvailable(googletest)
 

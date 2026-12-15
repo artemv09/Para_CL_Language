@@ -11,7 +11,7 @@
 #include <llvm/Support/ToolOutputFile.h>
 
 LLVM_Output::LLVM_Output(const std::filesystem::path& source)
-    : ir_path(std::filesystem::path("build") / source.filename()),
+    : ir_path(std::filesystem::path(".") / source.filename()),
       executable_path(std::filesystem::path(".") / source.stem())
 {
     ir_path.replace_extension(".ll");
@@ -19,6 +19,7 @@ LLVM_Output::LLVM_Output(const std::filesystem::path& source)
 
 void LLVM_Output::write_ir(const llvm::Module& module) const
 {
+    std::cout << ir_path;
     std::error_code error;
     llvm::ToolOutputFile file(ir_path.string(), error, llvm::sys::fs::OF_None);
     if (error)
@@ -41,18 +42,13 @@ void LLVM_Output::write_ir(const llvm::Module& module) const
 
 void LLVM_Output::create_exe() const
 {
-    const auto clang = llvm::sys::findProgramByName("clang++-18");
-    if (!clang)
-    {
-        throw std::system_error(clang.getError(), "Не удалось найти clang++-18");
-    }
-
+    const llvm::StringRef clang = PARACL_CLANGXX;
     const auto input = ir_path.string();
     const auto output = executable_path.string();
-    const llvm::StringRef args[] = {*clang, input, "build/libparacl_runtime.a", "-o", output};
+    const llvm::StringRef args[] = {clang, input, "build/libparacl_runtime.a", "-o", output};
     std::string message_error;
     
-    const int result = llvm::sys::ExecuteAndWait(*clang, args, std::nullopt, {}, 0, 0, &message_error);
+    const int result = llvm::sys::ExecuteAndWait(clang, args, std::nullopt, {}, 0, 0, &message_error);
 
     if (result != 0)
     {
