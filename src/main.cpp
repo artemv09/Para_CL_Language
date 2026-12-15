@@ -1,8 +1,8 @@
 #include "graphviz.hpp"
-#include "interpreter.hpp"
 #include "parser.hpp"
 #include "semantic_analyzer.hpp"
 #include "creat_llvm.hpp"
+#include "llvm_output.hpp"
 
 #include <exception>
 #include <iostream>
@@ -28,11 +28,12 @@ int main(int argc, char* argv[])
 
         dump_graphviz(program.get(), file_name);
 
-        //Interpreter interpreter(file_name);
-        //interpreter.run_code(program.get());
+        LLVM_Visitor visitor(file_name);
+        visitor.generate(*program);
 
-        LLVM_Visitor llvm_vizor(file_name);
-        llvm_vizor.creat_llvm(program.get());
+        const LLVM_Output output(file_name);
+        output.write_ir(visitor.get_module());
+        output.create_exe();
 
         return 0;
     }

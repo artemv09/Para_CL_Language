@@ -25,6 +25,8 @@ target_include_directories(paracl_core PUBLIC include graphviz)
 add_library(paracl_llvm
     src/creat_llvm.cpp
     include/creat_llvm.hpp
+    src/llvm_output.cpp
+    include/llvm_output.hpp
 )
 target_include_directories(paracl_llvm SYSTEM PUBLIC ${LLVM_INCLUDE_DIRS})
 separate_arguments(PARACL_LLVM_DEFINITIONS NATIVE_COMMAND "${LLVM_DEFINITIONS}")

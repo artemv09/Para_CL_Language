@@ -1,11 +1,8 @@
 #ifndef CREAT_LLVM_HPP_
 #define CREAT_LLVM_HPP_
 
-#include <cstdint>
-#include <istream>
-#include <ostream>
+#include <memory>
 #include <string>
-#include <system_error>
 #include <unordered_map>
 #include <vector>
 
@@ -15,24 +12,16 @@
 #include <llvm/IR/Intrinsics.h>
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
-#include <llvm/IR/Verifier.h>
-#include <llvm/Support/ToolOutputFile.h>
-#include <llvm/Support/raw_ostream.h>
-#include <llvm/Support/FileSystem.h>
 
 #include "ast.hpp"
-#include "lexer.hpp"
 #include "ast_visitor.hpp"
 
 class LLVM_Visitor : public AST_Visitor
 {
     private:
-        const std::string file_name;
-        std::error_code file_error;
-        llvm::ToolOutputFile ir_file;
-
+        std::string file_name;
         llvm::LLVMContext context;
-        llvm::Module module;
+        std::unique_ptr<llvm::Module> module;
         llvm::IRBuilder<> builder;
 
         std::vector<std::unordered_map<std::string, llvm::AllocaInst*>> scopes;
@@ -45,10 +34,11 @@ class LLVM_Visitor : public AST_Visitor
         llvm::Value* check(llvm::Intrinsic::ID operation, llvm::Value* left, llvm::Value* right,
                            const Source_Location& location, const std::string& message);
         void error(const Source_Location& location, const std::string& message) const;
-        void create_exe();
 
     public:
         explicit LLVM_Visitor(const std::string& file_name);
+        void generate(const Block_Stmt& program);
+        const llvm::Module& get_module() const;
 
         void visit(const Integer_Expr& node) override;
         void visit(const Variable_Expr& node) override;
@@ -66,8 +56,6 @@ class LLVM_Visitor : public AST_Visitor
         LLVM_Visitor& operator=(const LLVM_Visitor&) = delete;
         LLVM_Visitor(LLVM_Visitor&&) = delete;
         LLVM_Visitor& operator=(LLVM_Visitor&&) = delete;
-
-        void creat_llvm(const Node* program);
 };
 
 #endif

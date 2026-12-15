@@ -1,75 +1,42 @@
 #include "creat_llvm.hpp"
 
-#include <filesystem>
-#include <iostream>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
-#include <utility>
-#include <cstdlib>
 
-namespace
-{
-std::string make_ir_path(const std::string& file_name)
-{
-    auto name = std::filesystem::path(file_name).filename();
-    name.replace_extension(".ll");
-    return (std::filesystem::path("build") / name).string();
-}
-} // namespace
+#include <llvm/IR/Verifier.h>
+#include <llvm/Support/raw_ostream.h>
 
-LLVM_Visitor::LLVM_Visitor(const std::string& file_name): 
-    file_name(file_name),
-    ir_file(make_ir_path(file_name), file_error, llvm::sys::fs::OF_None),
-    module("paracl", context), builder(context)
+LLVM_Visitor::LLVM_Visitor(const std::string& file_name): file_name(file_name), builder(context)
 {
-    if (file_error)
-    {
-        throw std::system_error(file_error, ir_file.getFilename().str());
-    }
-
-    module.setSourceFileName(file_name);
-    module.setTargetTriple("x86_64-pc-linux-gnu");
 }
 
-void LLVM_Visitor::creat_llvm(const Node* program)
+void LLVM_Visitor::generate(const Block_Stmt& program)
 {
     builder.ClearInsertionPoint();
-    result_value = nullptr;
-    if (auto* previous = module.getFunction("main"))
-    {
-        previous->eraseFromParent();
-    }
+    module = std::make_unique<llvm::Module>("paracl", context);
+    module->setSourceFileName(file_name);
+    module->setTargetTriple("x86_64-pc-linux-gnu");
 
     auto* type = llvm::FunctionType::get(builder.getInt32Ty(), false);
-    auto* function = llvm::Function::Create(type, llvm::Function::ExternalLinkage, "main", module);
+    auto* function = llvm::Function::Create(type, llvm::Function::ExternalLinkage, "main", *module);
     builder.SetInsertPoint(llvm::BasicBlock::Create(context, "entry", function));
-    program->accept(*this);
 
+    program.accept(*this);
     builder.CreateRet(builder.getInt32(0));
-    if (llvm::verifyModule(module, &llvm::errs()))
+    if (llvm::verifyModule(*module, &llvm::errs()))
     {
         throw std::runtime_error("LLVM-модуль не прошёл проверку");
     }
-
-    auto& output = ir_file.os();
-    module.print(output, nullptr);
-    output.close();
-
-    ir_file.keep();
-
-    create_exe();
 }
 
-void LLVM_Visitor::create_exe()
+const llvm::Module& LLVM_Visitor::get_module() const
 {
-    auto name = (std::filesystem::path(file_name).filename()).stem().string();
-    std::string command = "clang++-18 " + ir_file.getFilename().str() + " build/libparacl_runtime.a -o ./" + name;
-    int resulte = std::system(command.c_str());
-
-    if(resulte != 0)
+    if (!module)
     {
-        throw std::runtime_error("Не удалось создать испоняемый файл из " + file_name);
+        throw std::logic_error("LLVM-модуль ещё не создан");
     }
+    return *module;
 }
 
 void LLVM_Visitor::visit(const Integer_Expr& node)
@@ -91,9 +58,9 @@ void LLVM_Visitor::visit(const Variable_Expr& node)
 void LLVM_Visitor::visit(const Input_Expr& node) 
 {
     const Diagnostic diagnostic{node.location, "ошибка ввода целого числа"};
-    auto* message = builder.CreateGlobalStringPtr(diagnostic.format(module.getSourceFileName()));
+    auto* message = builder.CreateGlobalStringPtr(diagnostic.format(module->getSourceFileName()));
     auto* type_func = llvm::FunctionType::get(builder.getInt64Ty(), {builder.getPtrTy()}, false);
-    auto func = module.getOrInsertFunction("read_value_consol", type_func);
+    auto func = module->getOrInsertFunction("read_value_consol", type_func);
 
     result_value = builder.CreateCall(func, {message}, "input");
 }
@@ -219,7 +186,7 @@ void LLVM_Visitor::visit(const Print_Stmt& node)
 {
     node.expression->accept(*this);
     auto* type = llvm::FunctionType::get(builder.getVoidTy(), {builder.getInt64Ty()}, false);
-    auto out_console = module.getOrInsertFunction("out_console", type);
+    auto out_console = module->getOrInsertFunction("out_console", type);
     builder.CreateCall(out_console, {result_value});
 } 
 
@@ -292,21 +259,20 @@ void LLVM_Visitor::visit(const While_Stmt& node)
 llvm::AllocaInst* LLVM_Visitor::find_variable(const std::string& name) const
 {
     for (auto scope = scopes.rbegin(); scope != scopes.rend(); ++scope)
+    {
+        const auto found = scope->find(name);
+        if (found != scope->end())
         {
-            const auto found = scope->find(name);
-
-            if (found != scope->end())
-            {
-                return found->second;
-            }
+            return found->second;
         }
+    }
     return nullptr;
 }
 
 void LLVM_Visitor::error(const Source_Location& location, const std::string& message) const
 {
     const Diagnostic diagnostic{location, message};
-    throw std::runtime_error(diagnostic.format(module.getSourceFileName()));
+    throw std::runtime_error(diagnostic.format(module->getSourceFileName()));
 }
 
 void LLVM_Visitor::assign_variable(const std::string& name, llvm::Value* value)
@@ -347,9 +313,9 @@ void LLVM_Visitor::error_report_if(llvm::Value* flag, const Source_Location& loc
     builder.SetInsertPoint(faild_block);
 
     const Diagnostic diagnostic{location, message};
-    auto* error_text = builder.CreateGlobalStringPtr(diagnostic.format(module.getSourceFileName()));
+    auto* error_text = builder.CreateGlobalStringPtr(diagnostic.format(module->getSourceFileName()));
     auto* type = llvm::FunctionType::get(builder.getVoidTy(), {builder.getPtrTy()}, false);
-    auto report = module.getOrInsertFunction("report_runtime_error", type);
+    auto report = module->getOrInsertFunction("report_runtime_error", type);
     builder.CreateCall(report, {error_text});
 
     builder.CreateRet(builder.getInt32(1));
