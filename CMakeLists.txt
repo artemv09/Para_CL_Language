@@ -52,10 +52,6 @@ endif()
 
 include(FetchContent)
 
-if(MSVC)
-    set(gtest_force_shared_crt ON)
-endif()
-
 FetchContent_Declare(googletest
     GIT_REPOSITORY git@github.com:google/googletest.git
     GIT_TAG v1.18.0
@@ -78,12 +74,13 @@ add_paracl_test(semantic_analyzer)
 add_paracl_test(interpreter)
 
 if(TARGET paracl)
-    add_paracl_test(e2e)
-
-    target_compile_definitions(paracl_e2e_tests PRIVATE
-        "PARACL_EXECUTABLE=\"$<TARGET_FILE:paracl>\""
-        "PARACL_E2E_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/e2e\""
+    add_executable(paracl_llvm_code_tests tests/llvm_code.cpp)
+    target_link_libraries(paracl_llvm_code_tests PRIVATE paracl_llvm GTest::gtest_main)
+    target_compile_definitions(paracl_llvm_code_tests PRIVATE
+        PARACL_EXECUTABLE="$<TARGET_FILE:paracl>"
+        PARACL_RUNTIME="$<TARGET_FILE:paracl_runtime>"
+        PARACL_CODE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/code"
     )
-
-    add_dependencies(paracl_e2e_tests paracl)
+    add_dependencies(paracl_llvm_code_tests paracl)
+    gtest_discover_tests(paracl_llvm_code_tests)
 endif()
