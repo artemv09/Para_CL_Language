@@ -1,5 +1,6 @@
 #include "test_program.hpp"
 
+#include <array>
 #include <initializer_list>
 #include <iterator>
 #include <optional>
@@ -24,7 +25,8 @@ void expect_token(const std::unique_ptr<Token_Value>& token, const Expected_Toke
     }
 }
 
-void expect_tokens(std::string_view source, std::initializer_list<Expected_Token> expected)
+template <typename Tokens = std::initializer_list<Expected_Token>>
+void expect_tokens(std::string_view source, const Tokens& expected)
 {
     SCOPED_TRACE(source);
     const Test_Source file(source);
@@ -47,31 +49,33 @@ void expect_lexer_error(const std::string& source, const std::string& diagnostic
     const Test_Source file(source);
     Lexer lexer(file.name());
 
-    expect_diagnostic([&] { lexer.next_token(); }, file.name() + diagnostic);
+    const auto read_token = [&lexer] { lexer.next_token(); };
+    const auto expected = file.name() + diagnostic;
+    expect_diagnostic(read_token, expected);
 }
 
-const std::initializer_list<Expected_Token> operators = {
+constexpr auto operators = std::to_array<Expected_Token>({
     {Token_Type::Plus, "+"}, {Token_Type::Minus, "-"}, {Token_Type::Multiplic, "*"},
     {Token_Type::Division, "/"}, {Token_Type::Percent, "%"}, {Token_Type::Assign, "="},
     {Token_Type::Equal, "=="}, {Token_Type::NotEqual, "!="}, {Token_Type::LogicNo, "!"},
     {Token_Type::LogicAnd, "&&"}, {Token_Type::LogicOr, "||"}, {Token_Type::Less, "<"},
     {Token_Type::LessEqual, "<="}, {Token_Type::Greater, ">"}, {Token_Type::GreaterEqual, ">="},
     {Token_Type::LeftParen, "("}, {Token_Type::RightParen, ")"}, {Token_Type::LeftBrace, "{"},
-    {Token_Type::RightBrace, "}"}, {Token_Type::Semicolon, ";"}, {Token_Type::Question, "?"}};
-} // namespace
+    {Token_Type::RightBrace, "}"}, {Token_Type::Semicolon, ";"}, {Token_Type::Question, "?"}});
+}
 
-TEST(LexerTest, DefaultLexerStartsAtEndOfFile)
+TEST(LexerTest, DefaultLexer)
 {
     Lexer lexer;
     expect_token(lexer.next_token(), {Token_Type::EndFile, "", Source_Location{1, 1, 0}});
 }
 
-TEST(LexerTest, EmptyFileStartsAtEndOfFile)
+TEST(LexerTest, EmptyFile)
 {
     expect_tokens("", {{Token_Type::EndFile, "", Source_Location{1, 1, 0}}});
 }
 
-TEST(LexerTest, EndOfFileRemainsStableAfterRepeatedReads)
+TEST(LexerTest, RepeatedEOF)
 {
     const Test_Source file("x");
     Lexer lexer(file.name());
@@ -84,7 +88,7 @@ TEST(LexerTest, EndOfFileRemainsStableAfterRepeatedReads)
     }
 }
 
-TEST(LexerTest, ReadingAheadPreservesPreviousTokens)
+TEST(LexerTest, TokenLifetime)
 {
     const Test_Source file("first second");
     Lexer lexer(file.name());
@@ -98,14 +102,14 @@ TEST(LexerTest, ReadingAheadPreservesPreviousTokens)
     expect_token(end, {Token_Type::EndFile, ""});
 }
 
-TEST(LexerTest, RecognizesKeywordsIncludingElseIfAsTwoTokens)
+TEST(LexerTest, Keywords)
 {
     expect_tokens("if else while print else if", {
         {Token_Type::If, "if"}, {Token_Type::Else, "else"}, {Token_Type::While, "while"},
         {Token_Type::Print, "print"}, {Token_Type::Else, "else"}, {Token_Type::If, "if"}});
 }
 
-TEST(LexerTest, ReadsIdentifiersIncludingKeywordPrefixesAndMixedCase)
+TEST(LexerTest, Identifiers)
 {
     for (const auto* name : {"x", "_name", "A1", "counter_2", "ifelse", "while2", "print_", "_if", "Else"})
     {
@@ -113,31 +117,31 @@ TEST(LexerTest, ReadsIdentifiersIncludingKeywordPrefixesAndMixedCase)
     }
 }
 
-TEST(LexerTest, PreservesLeadingZerosAndIntegersBeyondInt64)
+TEST(LexerTest, IntegerLiterals)
 {
     expect_tokens("0 12345 0012 9223372036854775808 999999999999999999999999999999", {
         {Token_Type::Integer, "0"}, {Token_Type::Integer, "12345"}, {Token_Type::Integer, "0012"},
         {Token_Type::Integer, "9223372036854775808"}, {Token_Type::Integer, "999999999999999999999999999999"}});
 }
 
-TEST(LexerTest, SeparatesAdjacentTokensWithoutWhitespace)
+TEST(LexerTest, AdjacentTokens)
 {
     expect_tokens("x=12+3;", {
         {Token_Type::Identifier, "x"}, {Token_Type::Assign, "="}, {Token_Type::Integer, "12"},
         {Token_Type::Plus, "+"}, {Token_Type::Integer, "3"}, {Token_Type::Semicolon, ";"}});
 }
 
-TEST(LexerTest, KeepsMinusSeparateFromInteger)
+TEST(LexerTest, SeparateMinus)
 {
     expect_tokens("-52", {{Token_Type::Minus, "-"}, {Token_Type::Integer, "52"}});
 }
 
-TEST(LexerTest, RecognizesOperatorsAndDelimiters)
+TEST(LexerTest, Operators)
 {
     expect_tokens("+ - * / % = == != ! && || < <= > >= ( ) { } ; ?", operators);
 }
 
-TEST(LexerTest, RecognizesEachOperatorAndDelimiterAtEndOfFile)
+TEST(LexerTest, OperatorsAtEOF)
 {
     for (const auto& token : operators)
     {
@@ -145,7 +149,7 @@ TEST(LexerTest, RecognizesEachOperatorAndDelimiterAtEndOfFile)
     }
 }
 
-TEST(LexerTest, ConsumesTheLongestMatchingOperator)
+TEST(LexerTest, LongestMatch)
 {
     expect_tokens("a===b!==c<=d>=e", {
         {Token_Type::Identifier, "a"}, {Token_Type::Equal, "=="}, {Token_Type::Assign, "="},
@@ -154,13 +158,13 @@ TEST(LexerTest, ConsumesTheLongestMatchingOperator)
         {Token_Type::GreaterEqual, ">="}, {Token_Type::Identifier, "e"}});
 }
 
-TEST(LexerTest, SkipsConsecutiveCommentsAndTrailingCommentWithoutNewline)
+TEST(LexerTest, Comments)
 {
     expect_tokens("// first\n  // second\n4/2// last", {
         {Token_Type::Integer, "4"}, {Token_Type::Division, "/"}, {Token_Type::Integer, "2"}});
 }
 
-TEST(LexerTest, TracksPositionsAcrossWhitespaceAndComments)
+TEST(LexerTest, TokenPositions)
 {
     expect_tokens("x\n  print x;// hi\n\tname!=2;", {
         {Token_Type::Identifier, "x", Source_Location{1, 1, 0}},
@@ -174,7 +178,7 @@ TEST(LexerTest, TracksPositionsAcrossWhitespaceAndComments)
         {Token_Type::EndFile, "", Source_Location{3, 10, 27}}});
 }
 
-TEST(LexerTest, TracksPositionsOfAdjacentLogicalOperators)
+TEST(LexerTest, LogicalOperatorPositions)
 {
     expect_tokens("!x\na!=b&&c||d", {
         {Token_Type::LogicNo, "!", Source_Location{1, 1, 0}},
@@ -189,7 +193,7 @@ TEST(LexerTest, TracksPositionsOfAdjacentLogicalOperators)
         {Token_Type::EndFile, "", Source_Location{2, 11, 13}}});
 }
 
-TEST(LexerTest, ReportsUnknownCharacterAfterValidStatements)
+TEST(LexerTest, ErrorAfterTokens)
 {
     const Test_Source file("x=1;\nprint @;");
     Lexer lexer(file.name());
@@ -201,30 +205,30 @@ TEST(LexerTest, ReportsUnknownCharacterAfterValidStatements)
     {
         expect_token(lexer.next_token(), token);
     }
-    expect_diagnostic([&] { lexer.next_token(); }, file.name() + ":2:7: ошибка: неизвестный символ '@'");
+    expect_diagnostic([&] { lexer.next_token(); }, file.name() + ":2:7: error: unknown character '@'");
 }
 
-TEST(LexerTest, RejectsUnsupportedCharacters)
+TEST(LexerTest, InvalidCharacters)
 {
     for (const std::string symbol : {"@", ".", ",", "[", "\""})
     {
-        expect_lexer_error(symbol, ":1:1: ошибка: неизвестный символ '" + symbol + "'");
+        expect_lexer_error(symbol, ":1:1: error: unknown character '" + symbol + "'");
     }
 }
 
-TEST(LexerTest, RejectsIdentifiersAttachedToIntegerLiterals)
+TEST(LexerTest, InvalidInteger)
 {
     for (const std::string literal : {"123abc", "12_name", "0x10"})
     {
-        expect_lexer_error("\n  " + literal, ":2:3: ошибка: неверный целочисленный литерал");
+        expect_lexer_error("\n  " + literal, ":2:3: error: invalid integer literal");
     }
 }
 
-TEST(LexerTest, ReportsIncompleteLogicalOperatorsBeforeWhitespaceAndAtEndOfFile)
+TEST(LexerTest, IncompleteOperators)
 {
     for (const std::string symbol : {"&", "|"})
     {
-        const auto message = "ошибка: ожидался второй '" + symbol + "' для оператора '" + symbol + symbol + "'";
+        const auto message = "error: expected a second '" + symbol + "' for operator '" + symbol + symbol + "'";
         expect_lexer_error(symbol, ":1:1: " + message);
         expect_lexer_error("// comment\n  " + symbol + " x", ":2:3: " + message);
     }

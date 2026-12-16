@@ -45,7 +45,7 @@ void Interpreter::visit(const Input_Expr& node)
 {
     if (!(input >> result_value))
     {
-        error(node.location, "ошибка ввода целого числа");
+        error(node.location, "failed to read an integer");
     }
 }
 
@@ -63,12 +63,12 @@ void Interpreter::visit(const Unary_Expr& node)
         case Token_Type::Minus:
             if (operand == std::numeric_limits<std::int64_t>::min())
             {
-                error(node.location, "переполнение int64_t при смене знака");
+                error(node.location, "int64_t overflow in negation");
             }
             result_value = -operand;
             return;
         default:
-            error(node.location, "несуществующая унарная операция");
+            error(node.location, "unsupported unary operator");
     }
 }
 
@@ -104,14 +104,14 @@ void Interpreter::visit(const Binary_Expr& node)
         case Token_Type::Plus:
             if ((right > 0 && left > maximum - right) || (right < 0 && left < minimum - right))
             {
-                error(node.location, "переполнение int64_t при сложении");
+                error(node.location, "int64_t overflow in addition");
             }
             result_value = left + right;
             return;
         case Token_Type::Minus:
             if ((right > 0 && left < minimum + right) || (right < 0 && left > maximum + right))
             {
-                error(node.location, "переполнение int64_t при вычитании");
+                error(node.location, "int64_t overflow in subtraction");
             }
             result_value = left - right;
             return;
@@ -121,7 +121,7 @@ void Interpreter::visit(const Binary_Expr& node)
                 (left < 0 && right > 0 && left < minimum / right) ||
                 (left < 0 && right < 0 && left < maximum / right))
             {
-                error(node.location, "переполнение int64_t при умножении");
+                error(node.location, "int64_t overflow in multiplication");
             }
             result_value = left * right;
             return;
@@ -129,11 +129,11 @@ void Interpreter::visit(const Binary_Expr& node)
         case Token_Type::Percent:
             if (right == 0)
             {
-                error(node.location, "деление на ноль");
+                error(node.location, "division by zero");
             }
             if (left == minimum && right == -1)
             {
-                error(node.location, "переполнение int64_t при делении или вычислении остатка");
+                error(node.location, "int64_t overflow in division or remainder");
             }
             result_value = (node.operation == Token_Type::Division) ? left / right : left % right;
             return;
@@ -156,7 +156,7 @@ void Interpreter::visit(const Binary_Expr& node)
             result_value = left != right;
             return;
         default:
-            error(node.location, "несуществующая бинарная операция");
+            error(node.location, "unsupported binary operator");
     }
 }
 
@@ -237,5 +237,5 @@ std::int64_t Interpreter::read_variable(const Variable_Expr& variable) const
         }
     }
 
-    error(variable.location, "Переменная '" + variable.name + "' не объявлена");
+    error(variable.location, "variable '" + variable.name + "' is not declared");
 }

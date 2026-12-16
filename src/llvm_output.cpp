@@ -19,7 +19,6 @@ LLVM_Output::LLVM_Output(const std::filesystem::path& source)
 
 void LLVM_Output::write_ir(const llvm::Module& module) const
 {
-    std::cout << ir_path;
     std::error_code error;
     llvm::ToolOutputFile file(ir_path.string(), error, llvm::sys::fs::OF_None);
     if (error)
@@ -54,8 +53,8 @@ void LLVM_Output::create_exe() const
     {
         if (message_error.empty())
         {
-            message_error = "код завершения " + std::to_string(result);
+            message_error = "exit code " + std::to_string(result);
         }
-        throw std::runtime_error("Не удалось создать исполняемый файл " + output + " (" + message_error + ")");
+        throw std::runtime_error("Failed to create executable " + output + " (" + message_error + ")");
     }
 }

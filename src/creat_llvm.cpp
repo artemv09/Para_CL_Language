@@ -27,7 +27,7 @@ void LLVM_Visitor::generate(const Block_Stmt& program)
     builder.CreateRet(builder.getInt32(0));
     if (llvm::verifyModule(*module, &llvm::errs()))
     {
-        throw std::runtime_error("LLVM-модуль не прошёл проверку");
+        throw std::runtime_error("LLVM module verification failed");
     }
 }
 
@@ -35,7 +35,7 @@ const llvm::Module& LLVM_Visitor::get_module() const
 {
     if (!module)
     {
-        throw std::logic_error("LLVM-модуль ещё не создан");
+        throw std::logic_error("LLVM module has not been generated");
     }
     return *module;
 }
@@ -50,7 +50,7 @@ void LLVM_Visitor::visit(const Variable_Expr& node)
     llvm::AllocaInst* address = find_variable(node.name);
     if (!address)
     {
-        throw std::logic_error("Не найдена переменная " + node.name);
+        throw std::logic_error("Variable not found: " + node.name);
     }
 
     result_value = builder.CreateLoad(builder.getInt64Ty(), address, node.name);
@@ -58,7 +58,7 @@ void LLVM_Visitor::visit(const Variable_Expr& node)
 
 void LLVM_Visitor::visit(const Input_Expr& node) 
 {
-    const Diagnostic diagnostic{node.location, "ошибка ввода целого числа"};
+    const Diagnostic diagnostic{node.location, "failed to read an integer"};
     auto* message = builder.CreateGlobalString(diagnostic.format(module->getSourceFileName()));
     auto* type_func = llvm::FunctionType::get(builder.getInt64Ty(), {builder.getPtrTy()}, false);
     auto func = module->getOrInsertFunction("read_value_consol", type_func);
@@ -84,13 +84,13 @@ void LLVM_Visitor::visit(const Unary_Expr& node)
         case Token_Type::Minus:
         {
             llvm::Value* equal_min = builder.CreateICmpEQ(result_value, builder.getInt64(std::numeric_limits<std::int64_t>::min()), "equal_min");
-            error_report_if(equal_min, node.location, "переполнение int64_t при смене знака");
+            error_report_if(equal_min, node.location, "int64_t overflow in negation");
             result_value = builder.CreateNeg(result_value, "neg");
             return;
         }
         default:
         {
-            error(node.location, "несуществующая унарная операция");
+            error(node.location, "unsupported unary operator");
         }
     }
 }
@@ -120,25 +120,25 @@ void LLVM_Visitor::visit(const Binary_Expr& node)
     switch (node.operation)
     {
         case Token_Type::Plus:
-            result_value = check(llvm::Intrinsic::sadd_with_overflow, left, right, node.location, "переполнение int64_t при сложении");
+            result_value = check(llvm::Intrinsic::sadd_with_overflow, left, right, node.location, "int64_t overflow in addition");
             return;
         case Token_Type::Minus:
-            result_value = check(llvm::Intrinsic::ssub_with_overflow, left, right, node.location, "переполнение int64_t при вычитании");
+            result_value = check(llvm::Intrinsic::ssub_with_overflow, left, right, node.location, "int64_t overflow in subtraction");
             return;
         case Token_Type::Multiplic:
-            result_value = check(llvm::Intrinsic::smul_with_overflow, left, right, node.location, "переполнение int64_t при умножении");
+            result_value = check(llvm::Intrinsic::smul_with_overflow, left, right, node.location, "int64_t overflow in multiplication");
             return;
         case Token_Type::Division:
         case Token_Type::Percent:
         {
             auto* is_zero = builder.CreateICmpEQ(right, builder.getInt64(0));
-            error_report_if(is_zero, node.location, "деление на ноль");
+            error_report_if(is_zero, node.location, "division by zero");
 
             auto* minimum = llvm::ConstantInt::getSigned(builder.getInt64Ty(), std::numeric_limits<std::int64_t>::min());
             auto* is_minimum = builder.CreateICmpEQ(left, minimum);
             auto* is_minus_one = builder.CreateICmpEQ(right, builder.getInt64(-1));
             auto* overflow = builder.CreateAnd(is_minimum, is_minus_one);
-            error_report_if(overflow, node.location, "переполнение int64_t при делении или вычислении остатка");
+            error_report_if(overflow, node.location, "int64_t overflow in division or remainder");
 
             if (node.operation == Token_Type::Division)
             {
@@ -169,7 +169,7 @@ void LLVM_Visitor::visit(const Binary_Expr& node)
             predicate = llvm::CmpInst::ICMP_NE;
             break;
         default:
-            error(node.location, "несуществующая бинарная операция");
+            error(node.location, "unsupported binary operator");
             return;
     }
 

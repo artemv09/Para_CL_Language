@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE BOOL "Export compile commands for editors")
 project(ParaCL LANGUAGES C CXX)
 
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -73,13 +74,21 @@ add_paracl_test(parser)
 add_paracl_test(semantic_analyzer)
 add_paracl_test(interpreter)
 
+set(PARACL_CODE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/run_code_test/test_code")
+add_executable(paracl_interpreter_code_tests tests/run_code_test/interpreter_code_test.cpp)
+target_include_directories(paracl_interpreter_code_tests PRIVATE tests)
+target_link_libraries(paracl_interpreter_code_tests PRIVATE paracl_core GTest::gtest_main)
+target_compile_definitions(paracl_interpreter_code_tests PRIVATE PARACL_CODE_DIR="${PARACL_CODE_DIR}")
+gtest_discover_tests(paracl_interpreter_code_tests)
+
 if(TARGET paracl)
-    add_executable(paracl_llvm_code_tests tests/llvm_code.cpp)
+    add_executable(paracl_llvm_code_tests tests/run_code_test/llvm_code_test.cpp)
+    target_include_directories(paracl_llvm_code_tests PRIVATE tests)
     target_link_libraries(paracl_llvm_code_tests PRIVATE paracl_llvm GTest::gtest_main)
     target_compile_definitions(paracl_llvm_code_tests PRIVATE
         PARACL_EXECUTABLE="$<TARGET_FILE:paracl>"
         PARACL_RUNTIME="$<TARGET_FILE:paracl_runtime>"
-        PARACL_CODE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/code"
+        PARACL_CODE_DIR="${PARACL_CODE_DIR}"
     )
     add_dependencies(paracl_llvm_code_tests paracl)
     gtest_discover_tests(paracl_llvm_code_tests)

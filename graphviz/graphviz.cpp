@@ -45,7 +45,7 @@ const char* operator_name(Token_Type operation)
             return "unknown";
     }
 }
-} // namespace
+}
 
 Graphviz_Writer::Graphviz_Writer(std::ostream& output): output(output)
 {
@@ -96,7 +96,7 @@ void Graphviz_Writer::end_graph()
     output << "}\n";
     if (!output)
     {
-        throw std::runtime_error("Не удалось записать дерево Graphviz");
+        throw std::runtime_error("Failed to write the Graphviz tree");
     }
 }
 
@@ -219,7 +219,7 @@ void dump_graphviz(const Node* root, const std::filesystem::path& source)
 
     if (!file)
     {
-        throw std::runtime_error("Не удалось открыть " + dot_path.string());
+        throw std::runtime_error("Failed to open " + dot_path.string());
     }
 
     write_dot(root, file);
@@ -229,7 +229,7 @@ void dump_graphviz(const Node* root, const std::filesystem::path& source)
 
     if (!file)
     {
-        throw std::runtime_error("Не удалось сохранить " + dot_path.string());
+        throw std::runtime_error("Failed to save " + dot_path.string());
     }
 
     return;
@@ -244,6 +244,6 @@ void run_graphviz_dot(const::std::filesystem::path& name)
 
     if (resulte != 0)
     {
-        throw std::runtime_error("Не удалось создать картинку графа из файла " + name.string());
+        throw std::runtime_error("Failed to render the Graphviz file " + name.string());
     }
 }

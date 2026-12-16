@@ -15,7 +15,7 @@ void Segmantic_Analiz::visit(const Variable_Expr& node)
 {
     if (!checking_presence_advance(node.name))
     {
-        error_undeclared(node.name, node.location, "' не объявлена");
+        error_undeclared(node.name, node.location, "' is not declared");
     }
 }
 
@@ -127,7 +127,7 @@ void Segmantic_Analiz::declare_if_unknown(const std::string& name, const Source_
 
     if (!can_declare_variables)
     {
-        error_undeclared(name, location, "' нельзя впервые присвоить значение в этом выражении");
+        error_undeclared(name, location, "' must be declared before assignment in this expression");
     }
 
     scopes.back().insert(name);
@@ -148,7 +148,7 @@ bool Segmantic_Analiz::checking_presence_advance(const std::string& name) const
 
 void Segmantic_Analiz::error_undeclared(const std::string& name, const Source_Location& location, const std::string& message) const
 {
-    const Diagnostic diagnostic{location, "переменная '" + name + message};
+    const Diagnostic diagnostic{location, "variable '" + name + message};
 
     throw std::runtime_error(diagnostic.format(file_name));
 }

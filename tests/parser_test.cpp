@@ -7,6 +7,8 @@
 
 namespace
 {
+const std::string expected_statement = ": error: expected start of a statement (variable name, 'print', '{', 'if', or 'while'), got ";
+
 template <class T>
 const T& node_as(const auto& node)
 {
@@ -14,7 +16,7 @@ const T& node_as(const auto& node)
     if (!result)
     {
         const auto actual = node ? typeid(*node).name() : "nullptr";
-        throw std::logic_error(std::string("Ожидался узел ") + typeid(T).name() + ", получен " + actual);
+        throw std::logic_error(std::string("Expected node ") + typeid(T).name() + ", got " + actual);
     }
     return *result;
 }
@@ -24,7 +26,7 @@ const T& only_statement(const Block_Stmt& block)
 {
     if (block.statements.size() != 1)
     {
-        throw std::logic_error("Ожидалась одна инструкция, получено " + std::to_string(block.statements.size()));
+        throw std::logic_error("Expected one statement, got " + std::to_string(block.statements.size()));
     }
     return node_as<T>(block.statements.front());
 }
@@ -48,9 +50,9 @@ void expect_parse_error(const std::string& source, const std::string& diagnostic
     SCOPED_TRACE(source);
     expect_diagnostic([&] { parse_program(source); }, test_file_name() + ":" + diagnostic);
 }
-} // namespace
+}
 
-TEST(ParserTest, EmptyProgramAndStandaloneSemicolonsProduceEmptyBlocks)
+TEST(ParserTest, EmptyProgram)
 {
     for (const auto* source : {"", ";", ";;;"})
     {
@@ -63,7 +65,7 @@ TEST(ParserTest, EmptyProgramAndStandaloneSemicolonsProduceEmptyBlocks)
     }
 }
 
-TEST(ParserTest, PreservesAssignmentTargetsAndStatementOrder)
+TEST(ParserTest, StatementOrder)
 {
     const auto program = parse_program("x=52; print x; x=2;");
 
@@ -80,7 +82,7 @@ TEST(ParserTest, PreservesAssignmentTargetsAndStatementOrder)
     EXPECT_EQ(node_as<Integer_Expr>(last.expression).value, 2);
 }
 
-TEST(ParserTest, ParsesInputAsPrintOperand)
+TEST(ParserTest, PrintInput)
 {
     const auto program = parse_program("print ?;");
     const auto& print = only_statement<Print_Stmt>(*program);
@@ -88,7 +90,7 @@ TEST(ParserTest, ParsesInputAsPrintOperand)
     EXPECT_EQ(node_as<Input_Expr>(print.expression).node_type, Node_Type::Input);
 }
 
-TEST(ParserTest, PreservesNestedAssignmentAsExpression)
+TEST(ParserTest, NestedAssignment)
 {
     const auto program = parse_program("x=2+(y=5);");
     const auto& assignment = only_statement<Assignment_Stmt>(*program);
@@ -103,7 +105,7 @@ TEST(ParserTest, PreservesNestedAssignmentAsExpression)
     EXPECT_EQ(node_as<Integer_Expr>(nested.right).value, 5);
 }
 
-TEST(ParserTest, MultiplicationBindsTighterThanAddition)
+TEST(ParserTest, ArithmeticPrecedence)
 {
     const auto program = parse_program("print 2+3*4;");
     const auto& sum = printed_binary(*program);
@@ -116,7 +118,7 @@ TEST(ParserTest, MultiplicationBindsTighterThanAddition)
     EXPECT_EQ(node_as<Integer_Expr>(product.right).value, 4);
 }
 
-TEST(ParserTest, ParenthesesOverrideArithmeticPrecedence)
+TEST(ParserTest, ArithmeticParentheses)
 {
     const auto program = parse_program("print ((2+3))*4;");
     const auto& product = printed_binary(*program);
@@ -129,7 +131,7 @@ TEST(ParserTest, ParenthesesOverrideArithmeticPrecedence)
     EXPECT_EQ(node_as<Integer_Expr>(product.right).value, 4);
 }
 
-TEST(ParserTest, OperatorsOfEqualPrecedenceAssociateToTheLeft)
+TEST(ParserTest, LeftAssociativity)
 {
     const struct
     {
@@ -157,7 +159,7 @@ TEST(ParserTest, OperatorsOfEqualPrecedenceAssociateToTheLeft)
     }
 }
 
-TEST(ParserTest, NestedUnaryOperatorsBindBeforeMultiplication)
+TEST(ParserTest, UnaryPrecedence)
 {
     const auto program = parse_program("print -+x*2;");
     const auto& product = printed_binary(*program);
@@ -169,20 +171,26 @@ TEST(ParserTest, NestedUnaryOperatorsBindBeforeMultiplication)
     EXPECT_EQ(minus.operation, Token_Type::Minus);
     EXPECT_EQ(plus.operation, Token_Type::Plus);
     EXPECT_EQ(node_as<Variable_Expr>(plus.operand).name, "x");
+    EXPECT_EQ(node_as<Integer_Expr>(product.right).value, 2);
 }
 
-TEST(ParserTest, AdditionBindsBeforeComparisonAndComparisonBeforeEquality)
+TEST(ParserTest, ComparisonPrecedence)
 {
     const auto program = parse_program("print a == b < c + d;");
     const auto& equality = printed_binary(*program);
     const auto& comparison = node_as<Binary_Expr>(equality.right);
+    const auto& sum = node_as<Binary_Expr>(comparison.right);
 
     EXPECT_EQ(equality.operation, Token_Type::Equal);
+    EXPECT_EQ(node_as<Variable_Expr>(equality.left).name, "a");
     EXPECT_EQ(comparison.operation, Token_Type::Less);
-    EXPECT_EQ(node_as<Binary_Expr>(comparison.right).operation, Token_Type::Plus);
+    EXPECT_EQ(node_as<Variable_Expr>(comparison.left).name, "b");
+    EXPECT_EQ(sum.operation, Token_Type::Plus);
+    EXPECT_EQ(node_as<Variable_Expr>(sum.left).name, "c");
+    EXPECT_EQ(node_as<Variable_Expr>(sum.right).name, "d");
 }
 
-TEST(ParserTest, ParsesLogicalOperatorsInPrecedenceOrder)
+TEST(ParserTest, LogicalPrecedence)
 {
     const auto program = parse_program("print a || b && !c;");
     const auto& root = printed_binary(*program);
@@ -197,31 +205,38 @@ TEST(ParserTest, ParsesLogicalOperatorsInPrecedenceOrder)
     EXPECT_EQ(node_as<Variable_Expr>(negation.operand).name, "c");
 }
 
-TEST(ParserTest, EqualityBindsBeforeLogicalAnd)
+TEST(ParserTest, EqualityBeforeAnd)
 {
     const auto program = parse_program("print a && b == c;");
     const auto& root = printed_binary(*program);
     const auto& equality = node_as<Binary_Expr>(root.right);
 
     EXPECT_EQ(root.operation, Token_Type::LogicAnd);
+    EXPECT_EQ(node_as<Variable_Expr>(root.left).name, "a");
     EXPECT_EQ(equality.operation, Token_Type::Equal);
     EXPECT_EQ(node_as<Variable_Expr>(equality.left).name, "b");
     EXPECT_EQ(node_as<Variable_Expr>(equality.right).name, "c");
 }
 
-TEST(ParserTest, ParenthesesOverrideLogicalPrecedence)
+TEST(ParserTest, LogicalParentheses)
 {
     const auto program = parse_program("print (a || b) && !(c == d);");
     const auto& root = printed_binary(*program);
+    const auto& disjunction = node_as<Binary_Expr>(root.left);
     const auto& negation = node_as<Unary_Expr>(root.right);
+    const auto& equality = node_as<Binary_Expr>(negation.operand);
 
     EXPECT_EQ(root.operation, Token_Type::LogicAnd);
-    EXPECT_EQ(node_as<Binary_Expr>(root.left).operation, Token_Type::LogicOr);
+    EXPECT_EQ(disjunction.operation, Token_Type::LogicOr);
+    EXPECT_EQ(node_as<Variable_Expr>(disjunction.left).name, "a");
+    EXPECT_EQ(node_as<Variable_Expr>(disjunction.right).name, "b");
     EXPECT_EQ(negation.operation, Token_Type::LogicNo);
-    EXPECT_EQ(node_as<Binary_Expr>(negation.operand).operation, Token_Type::Equal);
+    EXPECT_EQ(equality.operation, Token_Type::Equal);
+    EXPECT_EQ(node_as<Variable_Expr>(equality.left).name, "c");
+    EXPECT_EQ(node_as<Variable_Expr>(equality.right).name, "d");
 }
 
-TEST(ParserTest, LogicalOperatorsAssociateToTheLeft)
+TEST(ParserTest, LogicalAssociativity)
 {
     const std::pair<const char*, Token_Type> cases[] = {
         {"print a || b || c;", Token_Type::LogicOr}, {"print a && b && c;", Token_Type::LogicAnd}};
@@ -241,7 +256,7 @@ TEST(ParserTest, LogicalOperatorsAssociateToTheLeft)
     }
 }
 
-TEST(ParserTest, PreservesNestedBlocksAndIgnoresEmptyStatementsInsideThem)
+TEST(ParserTest, NestedBlocks)
 {
     const auto program = parse_program("{} {;{};}");
 
@@ -252,7 +267,7 @@ TEST(ParserTest, PreservesNestedBlocksAndIgnoresEmptyStatementsInsideThem)
     EXPECT_TRUE(only_statement<Block_Stmt>(outer).statements.empty());
 }
 
-TEST(ParserTest, IfWithoutElseHasNoAlternative)
+TEST(ParserTest, IfWithoutElse)
 {
     const auto program = parse_program("if(x){}");
     const auto& branch = only_statement<If_Stmt>(*program);
@@ -265,19 +280,20 @@ TEST(ParserTest, IfWithoutElseHasNoAlternative)
     EXPECT_EQ(branch.alternative, nullptr);
 }
 
-TEST(ParserTest, WrapsSingleIfAndElseStatementsInSeparateBlocks)
+TEST(ParserTest, UnbracedIfElse)
 {
     const auto program = parse_program("if(1) print 2; else x=3;");
     const auto& branch = only_statement<If_Stmt>(*program);
     const auto& print = only_statement<Print_Stmt>(node_as<Block_Stmt>(branch.body));
     const auto& assignment = only_statement<Assignment_Stmt>(node_as<Block_Stmt>(branch.alternative));
 
+    EXPECT_EQ(node_as<Integer_Expr>(branch.condition).value, 1);
     EXPECT_EQ(node_as<Integer_Expr>(print.expression).value, 2);
     EXPECT_EQ(node_as<Variable_Expr>(assignment.target).name, "x");
     EXPECT_EQ(node_as<Integer_Expr>(assignment.expression).value, 3);
 }
 
-TEST(ParserTest, KeepsElseIfChainWithOptionalFinalElse)
+TEST(ParserTest, ElseIfChain)
 {
     for (const std::string ending : {"", "else{}"})
     {
@@ -302,7 +318,7 @@ TEST(ParserTest, KeepsElseIfChainWithOptionalFinalElse)
     }
 }
 
-TEST(ParserTest, ParsesAssignmentInIfConditionWithOptionalParentheses)
+TEST(ParserTest, IfAssignment)
 {
     for (const auto* source : {"if (x = ?) {}", "if ((x = ?)) {}"})
     {
@@ -312,13 +328,13 @@ TEST(ParserTest, ParsesAssignmentInIfConditionWithOptionalParentheses)
     }
 }
 
-TEST(ParserTest, ParsesAssignmentInWhileCondition)
+TEST(ParserTest, WhileAssignment)
 {
     const auto program = parse_program("while (x = ?) {}");
     expect_input_assignment(only_statement<While_Stmt>(*program).condition);
 }
 
-TEST(ParserTest, PreservesWhileConditionAndAssignmentBody)
+TEST(ParserTest, WhileLoop)
 {
     const auto program = parse_program("while(x>0){x=x-1;}");
     const auto& loop = only_statement<While_Stmt>(*program);
@@ -336,16 +352,17 @@ TEST(ParserTest, PreservesWhileConditionAndAssignmentBody)
     EXPECT_EQ(node_as<Integer_Expr>(difference.right).value, 1);
 }
 
-TEST(ParserTest, WrapsSingleWhileStatementInBlock)
+TEST(ParserTest, UnbracedWhile)
 {
     const auto program = parse_program("while(1) print 2;");
     const auto& loop = only_statement<While_Stmt>(*program);
     const auto& print = only_statement<Print_Stmt>(node_as<Block_Stmt>(loop.body));
 
+    EXPECT_EQ(node_as<Integer_Expr>(loop.condition).value, 1);
     EXPECT_EQ(node_as<Integer_Expr>(print.expression).value, 2);
 }
 
-TEST(ParserTest, PreservesNodeLocations)
+TEST(ParserTest, NodePositions)
 {
     const auto program = parse_program("\n {\n  print x+12;\n }");
     const auto& block = only_statement<Block_Stmt>(*program);
@@ -365,7 +382,7 @@ TEST(ParserTest, PreservesNodeLocations)
     expect_location(number.location, {3, 11, 14});
 }
 
-TEST(ParserTest, AcceptsInt64MinWithAndWithoutLeadingZeros)
+TEST(ParserTest, Int64Min)
 {
     for (const auto* source : {"print -9223372036854775808;", "print -0009223372036854775808;"})
     {
@@ -378,7 +395,7 @@ TEST(ParserTest, AcceptsInt64MinWithAndWithoutLeadingZeros)
     }
 }
 
-TEST(ParserTest, AcceptsInt64Max)
+TEST(ParserTest, Int64Max)
 {
     const auto program = parse_program("print 9223372036854775807;");
     const auto& print = only_statement<Print_Stmt>(*program);
@@ -386,51 +403,60 @@ TEST(ParserTest, AcceptsInt64Max)
     EXPECT_EQ(node_as<Integer_Expr>(print.expression).value, std::numeric_limits<std::int64_t>::max());
 }
 
-TEST(ParserTest, RejectsIntegersOutsideInt64Range)
+TEST(ParserTest, IntegerOutOfRange)
 {
     const std::string digits[] = {"9223372036854775808", "9223372036854775809", std::string(100, '9')};
     for (const auto& value : digits)
     {
-        const auto error = "ожидалось целое число в диапазоне int64_t, получен '" + value + "'";
-        expect_parse_error("print " + value + ";", "1:7: ошибка: " + error);
+        const auto error = "expected an integer in the int64_t range, got '" + value + "'";
+        expect_parse_error("print " + value + ";", "1:7: error: " + error);
     }
-    expect_parse_error("print -9223372036854775809;", "1:8: ошибка: ожидалось целое число в диапазоне int64_t, получен '9223372036854775809'");
+    expect_parse_error("print -9223372036854775809;", "1:8: error: expected an integer in the int64_t range, got '9223372036854775809'");
 }
 
-TEST(ParserTest, ReportsMissingSemicolonAtNextTokenOrEndOfFile)
+TEST(ParserTest, MissingSemicolon)
 {
-    expect_parse_error("x=1", "1:4: ошибка: ожидалось ';', получен конец файла");
-    expect_parse_error("print 1", "1:8: ошибка: ожидалось ';', получен конец файла");
-    expect_parse_error("x=1\nprint x;", "2:1: ошибка: ожидалось ';', получен 'print'");
-    expect_parse_error("if(1) print 2 else print 3;", "1:15: ошибка: ожидалось ';', получен 'else'");
-    expect_parse_error("if(1){} else x=1", "1:17: ошибка: ожидалось ';', получен конец файла");
+    expect_parse_error("x=1", "1:4: error: expected ';', got end of file");
+    expect_parse_error("print 1", "1:8: error: expected ';', got end of file");
+    expect_parse_error("x=1\nprint x;", "2:1: error: expected ';', got 'print'");
+    expect_parse_error("if(1) print 2 else print 3;", "1:15: error: expected ';', got 'else'");
+    expect_parse_error("if(1){} else x=1", "1:17: error: expected ';', got end of file");
 }
 
-TEST(ParserTest, RejectsMissingOperands)
+TEST(ParserTest, MissingOperand)
 {
-    expect_parse_error("x=;", "1:3: ошибка: ожидалось выражение, получен ';'");
-    expect_parse_error("print 1+;", "1:9: ошибка: ожидалось выражение, получен ';'");
-    expect_parse_error("print ();", "1:8: ошибка: ожидалось выражение, получен ')'");
-    expect_parse_error("print !;", "1:8: ошибка: ожидалось выражение, получен ';'");
-    expect_parse_error("print 1 && ;", "1:12: ошибка: ожидалось выражение, получен ';'");
+    expect_parse_error("x=;", "1:3: error: expected an expression, got ';'");
+    expect_parse_error("print 1+;", "1:9: error: expected an expression, got ';'");
+    expect_parse_error("print ();", "1:8: error: expected an expression, got ')'");
+    expect_parse_error("print !;", "1:8: error: expected an expression, got ';'");
+    expect_parse_error("print 1 && ;", "1:12: error: expected an expression, got ';'");
 }
 
-TEST(ParserTest, ReportsUnclosedDelimiters)
+TEST(ParserTest, UnclosedDelimiters)
 {
-    expect_parse_error("print (1", "1:9: ошибка: ожидалось ')', получен конец файла");
-    expect_parse_error("{x=1;", "1:6: ошибка: ожидалось '}', получен конец файла");
+    expect_parse_error("print (1", "1:9: error: expected ')', got end of file");
+    expect_parse_error("{x=1;", "1:6: error: expected '}', got end of file");
 }
 
-TEST(ParserTest, RequiresAVariableOnTheLeftOfAssignment)
+TEST(ParserTest, InvalidAssignmentTarget)
 {
-    expect_parse_error("print (a || b = 1);", "1:15: ошибка: ожидалось имя переменной слева от '=', получен '='");
-    expect_parse_error("if (x + 1 = 3) {}", "1:11: ошибка: ожидалось имя переменной слева от '=', получен '='");
+    expect_parse_error("print (a || b = 1);", "1:15: error: expected a variable name on the left of '=', got '='");
+    expect_parse_error("if (x + 1 = 3) {}", "1:11: error: expected a variable name on the left of '=', got '='");
 }
 
-TEST(ParserTest, RejectsInvalidStatementForms)
+TEST(ParserTest, InvalidStatements)
 {
-    expect_parse_error("else {}", "1:1: ошибка: 'else' без соответствующего 'if'");
-    expect_parse_error("a=b=1;", "1:4: ошибка: ожидалось ';', получен '='");
-    expect_parse_error("x+1;", "1:2: ошибка: ожидалось '=', получен '+'");
-    expect_parse_error("}", "1:1: ошибка: ожидалось начало инструкции (имя переменной, 'print', '{', 'if' или 'while'), получен '}'");
+    expect_parse_error("else {}", "1:1: error: 'else' without a matching 'if'");
+    expect_parse_error("a=b=1;", "1:4: error: expected ';', got '='");
+    expect_parse_error("x+1;", "1:2: error: expected '=', got '+'");
+    expect_parse_error("}", "1:1" + expected_statement + "'}'");
+}
+
+TEST(ParserTest, EmptyBodyNeedsBraces)
+{
+    const auto error = expected_statement + "';'";
+    expect_parse_error("if(1);", "1:6" + error);
+    expect_parse_error("if(0){} else;", "1:13" + error);
+    expect_parse_error("if(0){} else if(1);", "1:19" + error);
+    expect_parse_error("while(0);", "1:9" + error);
 }

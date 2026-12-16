@@ -138,7 +138,7 @@ std::unique_ptr<Token_Value> Lexer::next_token()
 
         if (iterator_code != end && is_identifier_start(*iterator_code))
         {
-            const Diagnostic diagnostic{token_location, "неверный целочисленный литерал"};
+            const Diagnostic diagnostic{token_location, "invalid integer literal"};
             throw std::runtime_error(diagnostic.format(file_name));
         }
 
@@ -204,8 +204,8 @@ std::unique_ptr<Token_Value> Lexer::next_token()
         case '|':
             if (iterator_code == end || *iterator_code != character)
             {
-                const Diagnostic diagnostic{token_location, std::string("ожидался второй '") + character +
-                                                                "' для оператора '" + std::string(2, character) + "'"};
+                const Diagnostic diagnostic{token_location, std::string("expected a second '") + character +
+                                                                "' for operator '" + std::string(2, character) + "'"};
                 throw std::runtime_error(diagnostic.format(file_name));
             }
             advance();
@@ -258,7 +258,7 @@ std::unique_ptr<Token_Value> Lexer::next_token()
 
         default:
         {
-            const Diagnostic diagnostic{token_location, std::string("неизвестный символ '") + character + "'"};
+            const Diagnostic diagnostic{token_location, std::string("unknown character '") + character + "'"};
             throw std::runtime_error(diagnostic.format(file_name));
         }
     }

@@ -10,9 +10,9 @@
 
 int main(int argc, char* argv[])
 {
-    if (argc != 2) //boost;;program_option
+    if (argc != 2) 
     {
-        std::cerr << "ошибка в колличестве переданных аргументов\n";
+        std::cerr << "error: expected one ParaCL source file argument\n";
         return 1;
     }
 

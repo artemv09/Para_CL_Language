@@ -47,8 +47,8 @@ Token_Value Parser::expect(Token_Type type, const std::string& expected)
 
 void Parser::error(const std::string& expected) const
 {
-    const std::string received = check(Token_Type::EndFile) ? "конец файла" : "'" + current_token->token_name + "'";
-    const Diagnostic diagnostic{current_token->location, "ожидалось " + expected + ", получен " + received};
+    const std::string received = check(Token_Type::EndFile) ? "end of file" : "'" + current_token->token_name + "'";
+    const Diagnostic diagnostic{current_token->location, "expected " + expected + ", got " + received};
 
     throw std::runtime_error(diagnostic.format(file_name));
 }
@@ -86,11 +86,11 @@ std::unique_ptr<Stmt> Parser::parse_statement()
             return parse_while();
         case Token_Type::Else:
         {
-            const Diagnostic diagnostic{current_token->location, "'else' без соответствующего 'if'"};
+            const Diagnostic diagnostic{current_token->location, "'else' without a matching 'if'"};
             throw std::runtime_error(diagnostic.format(file_name));
         }
         default:
-            error("начало инструкции (имя переменной, 'print', '{', 'if' или 'while')");
+            error("start of a statement (variable name, 'print', '{', 'if', or 'while')");
     }
 }
 
@@ -120,7 +120,7 @@ std::unique_ptr<Block_Stmt> Parser::parse_block()
 
 std::unique_ptr<Stmt> Parser::parse_assignment()
 {
-    const auto name = expect(Token_Type::Identifier, "имя переменной");
+    const auto name = expect(Token_Type::Identifier, "a variable name");
 
     auto target = std::make_unique<Variable_Expr>(name.location, name.token_name);
 
@@ -152,7 +152,7 @@ std::unique_ptr<Stmt> Parser::parse_if()
 
     auto condition = parse_passignment_condition();
 
-    auto body = parse_statement(); // change parse_block --> parse_statement
+    auto body = parse_statement();
 
     if(body -> node_type != Node_Type::Block)
     {
@@ -342,7 +342,7 @@ std::unique_ptr<Expr> Parser::parse_primary()
 
         if (result.ec != std::errc{} || result.ptr != end)
         {
-            error("целое число в диапазоне int64_t");
+            error("an integer in the int64_t range");
         }
 
         advance();
@@ -360,7 +360,7 @@ std::unique_ptr<Expr> Parser::parse_primary()
     {
         return parse_passignment_condition();
     }
-    error("выражение");
+    error("an expression");
 }
 
 std::unique_ptr<Expr> Parser::parse_passignment_condition()
@@ -371,7 +371,7 @@ std::unique_ptr<Expr> Parser::parse_passignment_condition()
     {
         if (left->node_type != Node_Type::Variable)
         {
-            error("имя переменной слева от '='");
+            error("a variable name on the left of '='");
         }
 
         const auto operation = *current_token;

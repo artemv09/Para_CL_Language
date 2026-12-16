@@ -1,0 +1,7 @@
+value = 10;
+if (x = ?)
+    value = value + x;
+else
+    value = value - 1;
+print x;
+print value;
